@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NexCoin — Real-Time Crypto Trading & Admin Treasury Platform
 
-## Getting Started
+A production-ready Next.js (App Router + Turbopack), Supabase (PostgreSQL), and TradingView Lightweight Charts crypto trading platform supporting USDT Spot, Perpetual Futures, P2P Escrow, Launchpool Earn, Biometric KYC, and Card (Visa/Mastercard) / UPI / Bank Transfer deposits.
 
-First, run the development server:
+## Key Architecture
+
+1. **100% Real-Time Market Data (Zero Mock Market Seed Data)**
+   - [`src/config/crypto-markets.ts`](src/config/crypto-markets.ts) declares only supported coin metadata (`BTC`, `ETH`, `SOL`, `BNB`, `TON`, etc.).
+   - [`src/lib/market-feed.ts`](src/lib/market-feed.ts) races live Binance endpoints (`api.binance.com` & `data-api.binance.vision`) and enriches market caps & historical sparklines from CoinGecko (`/api/v3/coins/markets`), with Coinbase Exchange public candles/orderbook backup.
+   - Browser components connect to real-time Binance WebSockets (`wss://stream.binance.com:9443/stream`) with automatic SSE (`/api/market/stream`) and REST (`/api/market/quotes`) failover.
+   - Interactive adjustable candlestick & area charts use TradingView [`lightweight-charts`](https://www.npmjs.com/package/lightweight-charts) with pan, wheel/pinch zoom, draggable price axis, Log/Linear scale, MA7/MA25, and live candle streaming.
+
+2. **Single Administrator Payment Beneficiary & Admin Panel**
+   - Card (Visa/Mastercard), UPI, and Bank Transfer deposits route strictly to the administrator treasury configured in [`src/config/admin-account.ts`](src/config/admin-account.ts).
+   - Every user payment proof requires both a 6+ char reference/UTR and an uploaded screenshot image before transitioning `Verifying...` → Admin approval (`Completed`) or rejection (`Payment failed`).
+   - `/admin` allows administrators to register P2P merchants (auto-disclosed UPI/Bank details inside order chat), inspect full user KYC documents/selfies, and verify deposits, P2P orders, and withdrawals.
+
+3. **Real-Time Email OTP & Supabase Persistence**
+   - Sign-up, login, account recovery, KYC, and payment authorization require real-time Email OTP verification via SMTP, Resend, or Supabase Auth.
+   - Run [`supabase/schema.sql`](supabase/schema.sql), [`supabase/admin_p2p_migration.sql`](supabase/admin_p2p_migration.sql), and [`supabase/crypto_usdt_migration.sql`](supabase/crypto_usdt_migration.sql) in your Supabase SQL Editor and configure environment variables as documented in [`.env.example`](.env.example).
+
+## Quick Start
 
 ```bash
+cp .env.example .env.local
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Open `http://localhost:3000`.

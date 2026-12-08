@@ -1,0 +1,159 @@
+import { NextResponse } from 'next/server';
+import { getAuthenticatedAdminEmail } from '@/lib/admin-auth';
+import {
+  adminApproveOrRejectPayment,
+  adminGetFullPlatformData,
+  adminReplySupportTicket,
+  adminUpdateSupportStatus,
+  adminUpdateUserControl,
+  adminUpdateWithdrawalStatus,
+  updateUserP2POrder,
+} from '@/lib/admin-store';
+import {
+  createAdminP2PMerchant,
+  updateAdminP2PMerchant,
+} from '@/lib/post-kyc-store';
+import type { KycStatus, P2PPaymentMethod } from '@/types/trading';
+
+export async function GET() {
+  const adminEmail = await getAuthenticatedAdminEmail();
+  if (!adminEmail) {
+    return NextResponse.json(
+      { error: 'Admin authentication required.' },
+      { status: 401 }
+    );
+  }
+
+  const data = await adminGetFullPlatformData();
+  return NextResponse.json(
+    { adminEmail, ...data },
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
+}
+
+export async function POST(request: Request) {
+  const adminEmail = await getAuthenticatedAdminEmail();
+  if (!adminEmail) {
+    return NextResponse.json(
+      { error: 'Admin authentication required.' },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const action = String(body.action || '');
+
+    if (action === 'add_p2p_merchant') {
+      await createAdminP2PMerchant({
+        merchantName: String(body.merchantName || ''),
+        fullName: String(body.fullName || ''),
+        upiId: String(body.upiId || ''),
+        phone: String(body.phone || ''),
+        bankName: String(body.bankName || ''),
+        accountNumber: String(body.accountNumber || ''),
+        ifscCode: String(body.ifscCode || ''),
+        side: body.side === 'SELL' ? 'SELL' : 'BUY',
+        assetSymbol: String(body.assetSymbol || 'INR-ESCROW'),
+        priceInr: Number(body.priceInr || 1),
+        minLimitInr: Number(body.minLimitInr || 1000),
+        maxLimitInr: Number(body.maxLimitInr || 50000),
+        availableUnits: Number(body.availableUnits || 100000),
+        paymentMethods: Array.isArray(body.paymentMethods)
+          ? (body.paymentMethods as P2PPaymentMethod[])
+          : ['UPI', 'Google Pay', 'PhonePe', 'Paytm'],
+        releaseMinutes: Number(body.releaseMinutes || 15),
+        isTopPick: Boolean(body.isTopPick),
+        isFastRelease: body.isFastRelease !== false,
+      });
+    } else if (action === 'update_p2p_merchant') {
+      await updateAdminP2PMerchant({
+        id: String(body.id || ''),
+        isActive:
+          typeof body.isActive === 'boolean' ? body.isActive : undefined,
+        upiId: typeof body.upiId === 'string' ? body.upiId : undefined,
+        merchantName:
+          typeof body.merchantName === 'string' ? body.merchantName : undefined,
+        fullName:
+          typeof body.fullName === 'string' ? body.fullName : undefined,
+        phone: typeof body.phone === 'string' ? body.phone : undefined,
+        bankName: typeof body.bankName === 'string' ? body.bankName : undefined,
+        accountNumber:
+          typeof body.accountNumber === 'string' ? body.accountNumber : undefined,
+        ifscCode: typeof body.ifscCode === 'string' ? body.ifscCode : undefined,
+        priceInr: body.priceInr != null ? Number(body.priceInr) : undefined,
+        delete: Boolean(body.delete),
+      });
+    } else if (action === 'manage_p2p_order') {
+      const op = String(body.operation || 'complete');
+      await updateUserP2POrder({
+        userId: String(body.userId || ''),
+        orderId: String(body.orderId || ''),
+        action:
+          op === 'cancel'
+            ? 'cancel'
+            : op === 'dispute'
+              ? 'dispute'
+              : op === 'reject_proof'
+                ? 'reject_proof'
+                : 'complete_escrow',
+      });
+    } else if (action === 'manage_transaction') {
+      await adminApproveOrRejectPayment({
+        userId: String(body.userId || ''),
+        paymentOrderId: String(body.paymentOrderId || ''),
+        action: body.operation === 'reject' ? 'reject' : 'approve',
+      });
+    } else if (action === 'manage_withdrawal') {
+      await adminUpdateWithdrawalStatus({
+        withdrawalId: String(body.withdrawalId || ''),
+        userId: String(body.userId || ''),
+        status: body.status === 'FAILED' ? 'FAILED' : 'SETTLED',
+      });
+    } else if (action === 'manage_user') {
+      await adminUpdateUserControl({
+        userId: String(body.userId || ''),
+        kycStatus: body.kycStatus as KycStatus | undefined,
+        planTier:
+          body.planTier === 'pro' || body.planTier === 'free'
+            ? body.planTier
+            : undefined,
+        isSuspended:
+          typeof body.isSuspended === 'boolean' ? body.isSuspended : undefined,
+        walletAdjustmentInr:
+          body.walletAdjustmentInr != null
+            ? Number(body.walletAdjustmentInr)
+            : undefined,
+      });
+    } else if (action === 'reply_support') {
+      await adminReplySupportTicket({
+        userId: String(body.userId || ''),
+        adminEmail,
+        text: String(body.message || ''),
+      });
+    } else if (action === 'resolve_support') {
+      await adminUpdateSupportStatus({
+        userId: String(body.userId || ''),
+        status:
+          body.status === 'OPEN'
+            ? 'OPEN'
+            : body.status === 'REPLIED'
+              ? 'REPLIED'
+              : 'RESOLVED',
+      });
+    } else {
+      return NextResponse.json(
+        { error: `Unknown admin action: ${action}` },
+        { status: 400 }
+      );
+    }
+
+    const updated = await adminGetFullPlatformData();
+    return NextResponse.json({ success: true, adminEmail, ...updated });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Admin operation failed.' },
+      { status: 400 }
+    );
+  }
+}

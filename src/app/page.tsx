@@ -1,69 +1,53 @@
-import Image from "next/image";
+/**
+ * =============================================================================
+ * NexCoin — Main Entry File (`src/app/page.tsx`)
+ * =============================================================================
+ *
+ * 1. DESIGN CHOICES & VISUAL SYSTEM
+ *    - Combines a Dhan-inspired web terminal layout (high-density tabular numbers,
+ *      color-tagged watchlists, multi-pane order ticket, and Dark/Light switcher)
+ *      with a modern exchange/biexc-style onboarding flow (split-screen hero,
+ *      instant phone/email CTA, 6-digit OTP step, and PAN/Aadhaar KYC status).
+ *    - Default obsidian dark theme (`#080b12` / `#0f1420`) with toggleable light
+ *      mode (`src/app/globals.css`), emerald bullish (`#00d09c`), rose bearish
+ *      (`#f43f5e`), and electric indigo (`#6366f1`) primary accents.
+ *
+ * 2. BRANDING & CRYPTO CATALOGUE
+ *    - Neutral company brand name: "NexCoin" (configured centrally in
+ *      `src/config/brand.ts` — edit `BRAND_CONFIG` to swap name, copy, stats,
+ *      or Pro plan pricing).
+ *    - Supported USDT Spot & Alpha crypto pairs are declared in
+ *      `src/config/crypto-markets.ts` and populated exclusively with real-time
+ *      prices, volumes, market caps, candlesticks, and order books from live
+ *      public crypto exchange APIs & WebSockets.
+ *
+ * 3. ADMINISTRATOR PAYMENT ACCOUNT CONFIGURATION (SINGLE BENEFICIARY)
+ *    - Every deposit, direct crypto purchase, and Pro subscription routes 100%
+ *      of credited value to the configured administrator account in
+ *      `src/config/admin-account.ts` (`ADMIN_PAYMENT_ACCOUNT`) using `.env.local`
+ *      or Vercel Environment Variables.
+ *    - All Card (Visa/Mastercard), UPI & Bank Transfer settlements are logged
+ *      immutably in `admin_ledger` and governed in `/admin`.
+ *
+ * 4. DIRECT PAYMENT METHODS & ADMIN PANEL
+ *    - Checkout supports Card (Visa/Mastercard), UPI, and Bank Transfer with
+ *      real-time Email OTP authorization (`src/app/api/payments/direct/route.ts`).
+ *    - The Admin Panel (`src/app/admin/page.tsx`) lets administrators add P2P
+ *      merchants (including auto-revealed UPI/Bank details), view full KYC
+ *      documents & photos, and approve deposits, P2P orders, & withdrawals.
+ *
+ * 5. LIVE MARKET FEED & SUPABASE POSTGRES
+ *    - `src/lib/market-feed.ts` fetches live 24h crypto tickers, klines, depth,
+ *      and trades on USDT pairs and streams updates to `MarketProvider`
+ *      (`src/components/MarketProvider.tsx`) via SSE and polling.
+ *    - Run `supabase/schema.sql`, `supabase/admin_p2p_migration.sql`, and
+ *      `supabase/crypto_usdt_migration.sql` in Supabase SQL Editor.
+ * =============================================================================
+ */
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+import React from 'react';
+import { LandingShowcase } from '@/components/LandingShowcase';
+
+export default function HomePage() {
+  return <LandingShowcase />;
 }

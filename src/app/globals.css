@@ -1,26 +1,102 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+html[data-theme="light"] {
+  --ct-bg: #f8fafc;
+  --ct-surface: #ffffff;
+  --ct-card: #f8fafc;
+  --ct-card-hover: #f1f5f9;
+  --ct-border: #e5e7eb;
+  --ct-border-strong: #d1d5db;
+  --ct-text: #181a20;
+  --ct-text-muted: #474d57;
+  --ct-text-dim: #707a8a;
+  --ct-accent: #fcd535;
+  --ct-accent-text: #181a20;
+  --ct-accent-hover: #f0b90b;
+  --ct-brand-indigo: #4f46e5;
+  --ct-bull: #0ecb81;
+  --ct-bear: #f6465d;
+  --ct-amber: #d97706;
+}
+
+html[data-theme="dark"] {
+  --ct-bg: #0b0e11;
+  --ct-surface: #181a20;
+  --ct-card: #1e2329;
+  --ct-card-hover: #2b3139;
+  --ct-border: #2b3139;
+  --ct-border-strong: #3c434d;
+  --ct-text: #eaecef;
+  --ct-text-muted: #b7bdc6;
+  --ct-text-dim: #848e9c;
+  --ct-accent: #fcd535;
+  --ct-accent-text: #181a20;
+  --ct-accent-hover: #f0b90b;
+  --ct-brand-indigo: #6366f1;
+  --ct-bull: #0ecb81;
+  --ct-bear: #f6465d;
+  --ct-amber: #f59e0b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--ct-bg);
+  --color-foreground: var(--ct-text);
+  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--ct-bg);
+  color: var(--ct-text);
+  font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes tickPulseUp {
+  0% {
+    background-color: rgba(14, 203, 129, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes tickPulseDown {
+  0% {
+    background-color: rgba(246, 70, 93, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-tick-up {
+  animation: tickPulseUp 0.75s ease-out;
+}
+
+.animate-tick-down {
+  animation: tickPulseDown 0.75s ease-out;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(112, 122, 138, 0.25);
+  border-radius: 9999px;
 }
