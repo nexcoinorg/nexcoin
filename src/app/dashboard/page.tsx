@@ -560,7 +560,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
-            onClick={() => openCheckout({ purpose: 'deposit', amountInr: 100 })}
+            onClick={() => openCheckout({ purpose: 'deposit', amountInr: 200 })}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ct-bull)] px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:opacity-90"
           >
             <Plus className="h-4 w-4" />

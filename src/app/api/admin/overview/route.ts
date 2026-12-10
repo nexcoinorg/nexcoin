@@ -2,11 +2,14 @@ import { NextResponse } from 'next/server';
 import { getAuthenticatedAdminEmail } from '@/lib/admin-auth';
 import {
   adminApproveOrRejectPayment,
+  adminDeleteTransaction,
   adminGetFullPlatformData,
   adminReplySupportTicket,
+  adminSendP2PChatMessage,
   adminUpdateSupportStatus,
   adminUpdateUserControl,
   adminUpdateWithdrawalStatus,
+  deleteAdminP2POrder,
   updateUserP2POrder,
 } from '@/lib/admin-store';
 import {
@@ -81,29 +84,71 @@ export async function POST(request: Request) {
         accountNumber:
           typeof body.accountNumber === 'string' ? body.accountNumber : undefined,
         ifscCode: typeof body.ifscCode === 'string' ? body.ifscCode : undefined,
+        side:
+          body.side === 'BUY' || body.side === 'SELL' ? body.side : undefined,
+        assetSymbol:
+          typeof body.assetSymbol === 'string' ? body.assetSymbol : undefined,
         priceInr: body.priceInr != null ? Number(body.priceInr) : undefined,
+        minLimitInr:
+          body.minLimitInr != null ? Number(body.minLimitInr) : undefined,
+        maxLimitInr:
+          body.maxLimitInr != null ? Number(body.maxLimitInr) : undefined,
+        availableUnits:
+          body.availableUnits != null ? Number(body.availableUnits) : undefined,
+        paymentMethods: Array.isArray(body.paymentMethods)
+          ? (body.paymentMethods as P2PPaymentMethod[])
+          : undefined,
+        releaseMinutes:
+          body.releaseMinutes != null ? Number(body.releaseMinutes) : undefined,
+        isTopPick:
+          typeof body.isTopPick === 'boolean' ? body.isTopPick : undefined,
+        isFastRelease:
+          typeof body.isFastRelease === 'boolean'
+            ? body.isFastRelease
+            : undefined,
         delete: Boolean(body.delete),
       });
     } else if (action === 'manage_p2p_order') {
       const op = String(body.operation || 'complete');
-      await updateUserP2POrder({
-        userId: String(body.userId || ''),
-        orderId: String(body.orderId || ''),
-        action:
-          op === 'cancel'
-            ? 'cancel'
-            : op === 'dispute'
-              ? 'dispute'
-              : op === 'reject_proof'
-                ? 'reject_proof'
-                : 'complete_escrow',
-      });
+      if (op === 'delete' || op === 'clear_proof') {
+        await deleteAdminP2POrder({
+          userId: String(body.userId || ''),
+          orderId: String(body.orderId || ''),
+          proofOnly: op === 'clear_proof',
+        });
+      } else if (op === 'admin_chat') {
+        await adminSendP2PChatMessage({
+          userId: String(body.userId || ''),
+          orderId: String(body.orderId || ''),
+          message: String(body.message || ''),
+        });
+      } else {
+        await updateUserP2POrder({
+          userId: String(body.userId || ''),
+          orderId: String(body.orderId || ''),
+          action:
+            op === 'cancel'
+              ? 'cancel'
+              : op === 'dispute'
+                ? 'dispute'
+                : op === 'reject_proof'
+                  ? 'reject_proof'
+                  : 'complete_escrow',
+        });
+      }
     } else if (action === 'manage_transaction') {
-      await adminApproveOrRejectPayment({
-        userId: String(body.userId || ''),
-        paymentOrderId: String(body.paymentOrderId || ''),
-        action: body.operation === 'reject' ? 'reject' : 'approve',
-      });
+      if (body.operation === 'delete') {
+        await adminDeleteTransaction({
+          userId: String(body.userId || ''),
+          paymentOrderId: String(body.paymentOrderId || ''),
+        });
+      } else {
+        await adminApproveOrRejectPayment({
+          userId: String(body.userId || ''),
+          paymentOrderId: String(body.paymentOrderId || ''),
+          action: body.operation === 'reject' ? 'reject' : 'approve',
+        });
+      }
     } else if (action === 'manage_withdrawal') {
       await adminUpdateWithdrawalStatus({
         withdrawalId: String(body.withdrawalId || ''),

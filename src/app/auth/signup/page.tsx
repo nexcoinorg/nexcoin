@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { AuthOnboardingView } from '@/components/AuthOnboardingView';
+import { ServerGuestOnlyGate } from '@/components/ServerGuestOnlyGate';
 
 export default function SignupPage() {
   return (
@@ -10,7 +11,9 @@ export default function SignupPage() {
         </div>
       }
     >
-      <AuthOnboardingView initialView="signup" />
+      <ServerGuestOnlyGate>
+        <AuthOnboardingView initialView="signup" />
+      </ServerGuestOnlyGate>
     </Suspense>
   );
 }

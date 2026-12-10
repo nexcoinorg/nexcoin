@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMarket } from '@/components/MarketProvider';
+import { PaymentPlatformLogo } from '@/components/PaymentPlatformLogo';
 import { QrCodeSvg } from '@/components/QrCodeSvg';
 import { formatInr } from '@/lib/format';
 import { computeClientSha256Hex } from '@/lib/sha256-client';
@@ -38,15 +39,6 @@ import type {
   P2POrderRecord,
   P2PPaymentMethod,
 } from '@/types/trading';
-
-const PAYMENT_ACCENT: Record<P2PPaymentMethod, string> = {
-  UPI: 'border-l-emerald-500',
-  Paytm: 'border-l-sky-500',
-  PhonePe: 'border-l-violet-500',
-  'Google Pay': 'border-l-blue-500',
-  IMPS: 'border-l-amber-500',
-  'Bank Transfer': 'border-l-indigo-500',
-};
 
 function P2PContent() {
   const router = useRouter();
@@ -140,18 +132,23 @@ function P2PContent() {
     };
   }, [portfolio?.wallet?.updatedAt]);
 
-  const hasVerifyingOrders = useMemo(
-    () => orders.some((o) => o.status === 'PROOF_SUBMITTED'),
-    [orders]
+  const hasActiveOrVerifyingOrders = useMemo(
+    () =>
+      orders.some(
+        (o) =>
+          o.status === 'PROOF_SUBMITTED' ||
+          (activeOrderId && o.id === activeOrderId && o.status === 'PENDING_PAYMENT')
+      ),
+    [orders, activeOrderId]
   );
 
   useEffect(() => {
-    if (!hasVerifyingOrders) return;
+    if (!hasActiveOrVerifyingOrders) return;
     const timer = setInterval(() => {
       reloadP2PData();
-    }, 4000);
+    }, 3000);
     return () => clearInterval(timer);
-  }, [hasVerifyingOrders, reloadP2PData]);
+  }, [hasActiveOrVerifyingOrders, reloadP2PData]);
 
   const activeOrder = useMemo(
     () => orders.find((o) => o.id === activeOrderId) || null,
@@ -397,36 +394,32 @@ function P2PContent() {
               {/* 4-Step Verification Progress Bar */}
               <div className="grid grid-cols-4 gap-1.5">
                 <div
-                  className={`h-1 rounded-full ${
-                    isCompleted
-                      ? 'bg-[#0ECB81]'
-                      : isVerifying
-                        ? 'bg-[#F59E0B]'
-                        : 'bg-[#F6465D]'
-                  }`}
+                  className={`h-1 rounded-full ${isCompleted
+                    ? 'bg-[#0ECB81]'
+                    : isVerifying
+                      ? 'bg-[#F59E0B]'
+                      : 'bg-[#F6465D]'
+                    }`}
                 />
                 <div
-                  className={`h-1 rounded-full ${
-                    isCompleted
-                      ? 'bg-[#0ECB81]'
-                      : isVerifying
-                        ? 'bg-[#F59E0B]'
-                        : 'bg-[var(--ct-border)]'
-                  }`}
+                  className={`h-1 rounded-full ${isCompleted
+                    ? 'bg-[#0ECB81]'
+                    : isVerifying
+                      ? 'bg-[#F59E0B]'
+                      : 'bg-[var(--ct-border)]'
+                    }`}
                 />
                 <div
-                  className={`h-1 rounded-full ${
-                    isCompleted
-                      ? 'bg-[#0ECB81]'
-                      : isVerifying
-                        ? 'animate-pulse bg-[#F59E0B]'
-                        : 'bg-[var(--ct-border)]'
-                  }`}
+                  className={`h-1 rounded-full ${isCompleted
+                    ? 'bg-[#0ECB81]'
+                    : isVerifying
+                      ? 'animate-pulse bg-[#F59E0B]'
+                      : 'bg-[var(--ct-border)]'
+                    }`}
                 />
                 <div
-                  className={`h-1 rounded-full ${
-                    isCompleted ? 'bg-[#0ECB81]' : 'bg-[var(--ct-border)]'
-                  }`}
+                  className={`h-1 rounded-full ${isCompleted ? 'bg-[#0ECB81]' : 'bg-[var(--ct-border)]'
+                    }`}
                 />
               </div>
 
@@ -459,13 +452,12 @@ function P2PContent() {
                 </div>
 
                 <div
-                  className={`mt-3 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${
-                    isVerifying
-                      ? 'border-amber-500/40 bg-amber-500/10 text-[var(--ct-text)]'
-                      : isCompleted
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-[var(--ct-bull)]'
-                        : 'border-[var(--ct-border)] bg-[var(--ct-card)] text-[var(--ct-text-muted)]'
-                  }`}
+                  className={`mt-3 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${isVerifying
+                    ? 'border-amber-500/40 bg-amber-500/10 text-[var(--ct-text)]'
+                    : isCompleted
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-[var(--ct-bull)]'
+                      : 'border-[var(--ct-border)] bg-[var(--ct-card)] text-[var(--ct-text-muted)]'
+                    }`}
                 >
                   {activeOrder.status === 'CANCELLED'
                     ? 'You cancelled this order.'
@@ -536,7 +528,7 @@ function P2PContent() {
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard?.writeText(activeOrder.orderNumber).catch(() => {});
+                      navigator.clipboard?.writeText(activeOrder.orderNumber).catch(() => { });
                       setCopiedOrderNo(true);
                       setTimeout(() => setCopiedOrderNo(false), 1500);
                     }}
@@ -562,12 +554,9 @@ function P2PContent() {
                 <div className="text-xs font-semibold text-[var(--ct-text-dim)]">
                   Payment Method
                 </div>
-                <div
-                  className={`mt-2 border-l-4 pl-2.5 text-xs font-bold text-[var(--ct-text)] ${
-                    PAYMENT_ACCENT[activeOrder.paymentMethod] || 'border-l-[#FCD535]'
-                  }`}
-                >
-                  {activeOrder.paymentMethod}
+                <div className="mt-2 flex items-center gap-2 text-xs font-bold text-[var(--ct-text)]">
+                  <PaymentPlatformLogo method={activeOrder.paymentMethod} size="sm" />
+                  <span>{activeOrder.paymentMethod}</span>
                 </div>
               </div>
 
@@ -592,11 +581,10 @@ function P2PContent() {
                             key={star}
                             type="button"
                             onClick={() => setRatingVal(star)}
-                            className={`rounded-lg p-1.5 ${
-                              ratingVal >= star
-                                ? 'text-[#F59E0B]'
-                                : 'text-[var(--ct-text-dim)]'
-                            }`}
+                            className={`rounded-lg p-1.5 ${ratingVal >= star
+                              ? 'text-[#F59E0B]'
+                              : 'text-[var(--ct-text-dim)]'
+                              }`}
                           >
                             <Star className="h-4 w-4 fill-current" />
                           </button>
@@ -766,18 +754,29 @@ function P2PContent() {
                 {activeOrder.chatMessages.map((m) => (
                   <div
                     key={m.id}
-                    className={`rounded-xl px-3 py-2 ${
-                      m.sender === 'buyer'
-                        ? 'ml-6 bg-[#FCD535]/20 text-[var(--ct-text)]'
-                        : m.sender === 'system'
-                          ? 'bg-[var(--ct-surface)] text-[11px] text-[var(--ct-text-muted)]'
-                          : 'mr-6 bg-[var(--ct-surface)] text-[var(--ct-text)]'
-                    }`}
+                    className={`rounded-xl px-3 py-2 ${m.sender === 'buyer'
+                      ? 'ml-6 bg-[#FCD535]/20 text-[var(--ct-text)]'
+                      : m.sender === 'system'
+                        ? 'bg-[var(--ct-surface)] text-[11px] text-[var(--ct-text-muted)]'
+                        : 'mr-6 border border-emerald-500/30 bg-[var(--ct-surface)] text-[var(--ct-text)]'
+                      }`}
                   >
-                    <div className="text-[10px] font-bold uppercase text-[var(--ct-text-dim)]">
-                      {m.sender}
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-[var(--ct-text-dim)]">
+                      <span>
+                        {m.sender === 'buyer'
+                          ? 'You'
+                          : m.sender === 'merchant'
+                            ? activeOrder.merchantName
+                            : 'Escrow Desk'}
+                      </span>
+                      <span className="font-mono font-normal">
+                        {new Date(m.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
                     </div>
-                    <div>{m.text}</div>
+                    <div className="mt-0.5 whitespace-pre-wrap">{m.text}</div>
                   </div>
                 ))}
               </div>
@@ -850,54 +849,27 @@ function P2PContent() {
                 </button>
               </div>
               {(() => {
-                const detailsRequested = activeOrder.chatMessages.some(
+                const merchantRepliesWithDetails = activeOrder.chatMessages.filter(
                   (m) =>
                     m.sender === 'merchant' &&
-                    m.text.includes(activeOrder.beneficiaryUpi)
+                    (/[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}/.test(m.text) ||
+                      /\b(?:a\/c|ifsc|account\s*(?:no|number)|bank\s*name)\b/i.test(m.text))
                 );
-                const merchantUpiUri = `upi://pay?pa=${encodeURIComponent(activeOrder.beneficiaryUpi)}&pn=${encodeURIComponent(activeOrder.beneficiaryName || activeOrder.merchantName)}&am=${encodeURIComponent(String(activeOrder.fiatAmountInr))}&cu=INR&tn=${encodeURIComponent(`Order-${activeOrder.orderNumber}`)}`;
+                const latestDetailReply =
+                  merchantRepliesWithDetails[merchantRepliesWithDetails.length - 1];
+                const extractedUpiMatch = latestDetailReply?.text.match(
+                  /([a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,})/i
+                );
+                const activeUpiHandle =
+                  extractedUpiMatch?.[1] || activeOrder.beneficiaryUpi;
+                const detailsRequested = Boolean(latestDetailReply);
+                const buyerWaitingForReply =
+                  !detailsRequested &&
+                  activeOrder.chatMessages.some((m) => m.sender === 'buyer');
+                const merchantUpiUri = `upi://pay?pa=${encodeURIComponent(activeUpiHandle)}&pn=${encodeURIComponent(activeOrder.beneficiaryName || activeOrder.merchantName)}&am=${encodeURIComponent(String(activeOrder.fiatAmountInr))}&cu=INR&tn=${encodeURIComponent(`Order-${activeOrder.orderNumber}`)}`;
 
                 return detailsRequested ? (
                   <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-extrabold text-[var(--ct-bull)]">
-                        Merchant Registered Payment Details
-                      </span>
-                      <span className="font-mono text-[10px] text-[var(--ct-text-dim)]">
-                        {activeOrder.beneficiaryName || activeOrder.merchantName}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <QrCodeSvg value={merchantUpiUri} sizeClass="h-20 w-20 shrink-0" />
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="text-[10px] text-[var(--ct-text-dim)]">
-                          Registered UPI ID:
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate font-mono text-xs font-extrabold text-[var(--ct-text)]">
-                            {activeOrder.beneficiaryUpi}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(activeOrder.beneficiaryUpi).catch(() => {});
-                              setCopiedUpi(true);
-                              setTimeout(() => setCopiedUpi(false), 1500);
-                            }}
-                            className="shrink-0 rounded-md border border-[var(--ct-border)] bg-[var(--ct-surface)] px-1.5 py-0.5 text-[10px] font-bold"
-                          >
-                            {copiedUpi ? 'Copied' : 'Copy'}
-                          </button>
-                        </div>
-                        <a
-                          href={merchantUpiUri}
-                          className="inline-block rounded-lg bg-[#0ECB81] px-2.5 py-1 text-[10px] font-extrabold text-white"
-                        >
-                          Open UPI App ({formatInr(activeOrder.fiatAmountInr)})
-                        </a>
-                      </div>
-                    </div>
 
                     {(activeOrder.beneficiaryBankName || activeOrder.beneficiaryAccountNumber) && (
                       <div className="border-t border-[var(--ct-border)] pt-2 font-mono text-[10px] text-[var(--ct-text-muted)]">
@@ -905,9 +877,16 @@ function P2PContent() {
                       </div>
                     )}
                   </div>
+                ) : buyerWaitingForReply ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] font-semibold text-[#B45309] dark:text-[#FCD535]">
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                    <span>
+                      Request sent in chat. Waiting for payment details to be provided in your live chat above...
+                    </span>
+                  </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-[var(--ct-border-strong)] bg-[var(--ct-card)] p-2.5 text-[11px] text-[var(--ct-text-muted)]">
-                    Tap <strong>&quot;Request {activeOrder.paymentMethod} details&quot;</strong> above or ask in chat to automatically retrieve the merchant&apos;s registered UPI ID for payment.
+                    Tap <strong>&quot;Request {activeOrder.paymentMethod} details&quot;</strong> above or write in chat to request verified payment details.
                   </div>
                 );
               })()}
@@ -1132,22 +1111,20 @@ function P2PContent() {
                 <button
                   type="button"
                   onClick={() => setOrderTab('fiat')}
-                  className={`pb-1.5 font-extrabold ${
-                    orderTab === 'fiat'
-                      ? 'border-b-2 border-[var(--ct-text)] text-[var(--ct-text)]'
-                      : 'text-[var(--ct-text-dim)]'
-                  }`}
+                  className={`pb-1.5 font-extrabold ${orderTab === 'fiat'
+                    ? 'border-b-2 border-[var(--ct-text)] text-[var(--ct-text)]'
+                    : 'text-[var(--ct-text-dim)]'
+                    }`}
                 >
                   With USDT
                 </button>
                 <button
                   type="button"
                   onClick={() => setOrderTab('crypto')}
-                  className={`pb-1.5 font-extrabold ${
-                    orderTab === 'crypto'
-                      ? 'border-b-2 border-[var(--ct-text)] text-[var(--ct-text)]'
-                      : 'text-[var(--ct-text-dim)]'
-                  }`}
+                  className={`pb-1.5 font-extrabold ${orderTab === 'crypto'
+                    ? 'border-b-2 border-[var(--ct-text)] text-[var(--ct-text)]'
+                    : 'text-[var(--ct-text-dim)]'
+                    }`}
                 >
                   By Units
                 </button>
@@ -1200,13 +1177,10 @@ function P2PContent() {
               <button
                 type="button"
                 onClick={() => setPayDropdownOpen((v) => !v)}
-                className="flex w-full items-center justify-between px-4 py-3.5 text-xs font-bold text-[var(--ct-text)]"
+                className="flex w-full items-center justify-between px-4 py-3 text-xs font-bold text-[var(--ct-text)]"
               >
-                <div
-                  className={`flex items-center gap-2 border-l-4 pl-2.5 ${
-                    PAYMENT_ACCENT[selectedPayMethod] || 'border-l-[#0ECB81]'
-                  }`}
-                >
+                <div className="flex items-center gap-2.5">
+                  <PaymentPlatformLogo method={selectedPayMethod} size="md" />
                   <span>{selectedPayMethod}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1214,9 +1188,8 @@ function P2PContent() {
                     {selectedOffer.paymentMethods.length}
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 text-[var(--ct-text-dim)] transition-transform ${
-                      payDropdownOpen ? 'rotate-180' : ''
-                    }`}
+                    className={`h-4 w-4 text-[var(--ct-text-dim)] transition-transform ${payDropdownOpen ? 'rotate-180' : ''
+                      }`}
                   />
                 </div>
               </button>
@@ -1233,25 +1206,20 @@ function P2PContent() {
                           setSelectedPayMethod(method);
                           setPayDropdownOpen(false);
                         }}
-                        className={`flex w-full items-center justify-between px-4 py-3 text-xs font-semibold transition ${
-                          active
-                            ? 'bg-[#FCD535]/15 text-[var(--ct-text)]'
-                            : 'text-[var(--ct-text-muted)] hover:bg-[var(--ct-card)]'
-                        }`}
-                      >
-                        <span
-                          className={`border-l-4 pl-2.5 ${
-                            PAYMENT_ACCENT[method] || 'border-l-emerald-500'
+                        className={`flex w-full items-center justify-between px-4 py-3 text-xs font-semibold transition ${active
+                          ? 'bg-[#FCD535]/15 text-[var(--ct-text)]'
+                          : 'text-[var(--ct-text-muted)] hover:bg-[var(--ct-card)]'
                           }`}
-                        >
-                          {method}
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <PaymentPlatformLogo method={method} size="md" />
+                          <span>{method}</span>
                         </span>
                         <span
-                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                            active
-                              ? 'border-[#F59E0B] bg-[#F59E0B] text-white'
-                              : 'border-[var(--ct-border-strong)]'
-                          }`}
+                          className={`flex h-5 w-5 items-center justify-center rounded-full border ${active
+                            ? 'border-[#F59E0B] bg-[#F59E0B] text-white'
+                            : 'border-[var(--ct-border-strong)]'
+                            }`}
                         >
                           {active && <Check className="h-3 w-3" />}
                         </span>
@@ -1300,11 +1268,10 @@ function P2PContent() {
               type="button"
               disabled={submitting || amountNum <= 0}
               onClick={handleCreateOrder}
-              className={`min-w-[140px] rounded-full py-3.5 text-sm font-extrabold transition disabled:opacity-45 ${
-                isBuy
-                  ? 'bg-[#FCD535] text-[#181A20] hover:bg-[#F0B90B]'
-                  : 'bg-[#F6465D] text-white hover:opacity-95'
-              }`}
+              className={`min-w-[140px] rounded-full py-3.5 text-sm font-extrabold transition disabled:opacity-45 ${isBuy
+                ? 'bg-[#FCD535] text-[#181A20] hover:bg-[#F0B90B]'
+                : 'bg-[#F6465D] text-white hover:opacity-95'
+                }`}
             >
               {submitting ? 'Creating...' : isBuy ? 'Buy' : 'Sell'}
             </button>
@@ -1397,14 +1364,13 @@ function P2PContent() {
                       {formatInr(ord.fiatAmountInr)}
                     </div>
                     <div
-                      className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase ${
-                        ord.status === 'CANCELLED' || ord.status === 'DISPUTED'
-                          ? 'text-[var(--ct-bear)]'
-                          : ord.status === 'PROOF_SUBMITTED' ||
-                              ord.status === 'PENDING_PAYMENT'
-                            ? 'text-[#D97706] dark:text-[#FCD535]'
-                            : 'text-[var(--ct-bull)]'
-                      }`}
+                      className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase ${ord.status === 'CANCELLED' || ord.status === 'DISPUTED'
+                        ? 'text-[var(--ct-bear)]'
+                        : ord.status === 'PROOF_SUBMITTED' ||
+                          ord.status === 'PENDING_PAYMENT'
+                          ? 'text-[#D97706] dark:text-[#FCD535]'
+                          : 'text-[var(--ct-bull)]'
+                        }`}
                     >
                       {ord.status === 'PROOF_SUBMITTED' && (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -1462,22 +1428,20 @@ function P2PContent() {
                 <button
                   type="button"
                   onClick={() => setSide('BUY')}
-                  className={`rounded-full px-5 py-1.5 text-xs font-extrabold transition ${
-                    side === 'BUY'
-                      ? 'bg-[#0ECB81] text-white shadow-sm'
-                      : 'text-[var(--ct-text-muted)]'
-                  }`}
+                  className={`rounded-full px-5 py-1.5 text-xs font-extrabold transition ${side === 'BUY'
+                    ? 'bg-[#0ECB81] text-white shadow-sm'
+                    : 'text-[var(--ct-text-muted)]'
+                    }`}
                 >
                   Buy
                 </button>
                 <button
                   type="button"
                   onClick={() => setSide('SELL')}
-                  className={`rounded-full px-5 py-1.5 text-xs font-extrabold transition ${
-                    side === 'SELL'
-                      ? 'bg-[#F6465D] text-white shadow-sm'
-                      : 'text-[var(--ct-text-muted)]'
-                  }`}
+                  className={`rounded-full px-5 py-1.5 text-xs font-extrabold transition ${side === 'SELL'
+                    ? 'bg-[#F6465D] text-white shadow-sm'
+                    : 'text-[var(--ct-text-muted)]'
+                    }`}
                 >
                   Sell
                 </button>
@@ -1594,15 +1558,14 @@ function P2PContent() {
                             {offer.availableUnits.toLocaleString('en-US')} {offer.unitLabel}
                           </span>
                         </div>
-                        <div className="flex flex-wrap gap-2.5 pt-1 text-[10px] font-semibold text-[var(--ct-text-muted)]">
+                        <div className="flex flex-wrap gap-2 pt-1.5 text-[10px] font-semibold text-[var(--ct-text-muted)]">
                           {offer.paymentMethods.slice(0, 4).map((pm) => (
                             <span
                               key={pm}
-                              className={`border-l-2 pl-1.5 ${
-                                PAYMENT_ACCENT[pm] || 'border-l-emerald-500'
-                              }`}
+                              className="inline-flex items-center gap-1 rounded-md border border-[var(--ct-border)] bg-[var(--ct-surface)] px-1.5 py-0.5"
                             >
-                              {pm}
+                              <PaymentPlatformLogo method={pm} size="sm" />
+                              <span>{pm}</span>
                             </span>
                           ))}
                         </div>
@@ -1611,11 +1574,10 @@ function P2PContent() {
                       <button
                         type="button"
                         onClick={() => handleOpenOffer(offer)}
-                        className={`rounded-full px-6 py-2.5 text-xs font-extrabold shadow-sm transition ${
-                          offer.side === 'BUY'
-                            ? 'bg-[#FCD535] text-[#181A20] hover:bg-[#F0B90B]'
-                            : 'bg-[#F6465D] text-white hover:opacity-95'
-                        }`}
+                        className={`rounded-full px-6 py-2.5 text-xs font-extrabold shadow-sm transition ${offer.side === 'BUY'
+                          ? 'bg-[#FCD535] text-[#181A20] hover:bg-[#F0B90B]'
+                          : 'bg-[#F6465D] text-white hover:opacity-95'
+                          }`}
                       >
                         {offer.side === 'BUY' ? 'Buy' : 'Sell'}
                       </button>
@@ -1644,9 +1606,8 @@ function P2PContent() {
                 onClick={() =>
                   setBottomTab(tab.id as 'p2p' | 'orders' | 'ads' | 'profile')
                 }
-                className={`flex flex-col items-center gap-1 py-1 ${
-                  active ? 'text-[var(--ct-text)]' : 'text-[var(--ct-text-dim)]'
-                }`}
+                className={`flex flex-col items-center gap-1 py-1 ${active ? 'text-[var(--ct-text)]' : 'text-[var(--ct-text-dim)]'
+                  }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>

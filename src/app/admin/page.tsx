@@ -11,6 +11,7 @@ import {
   Headphones,
   Lock,
   LogOut,
+  Pencil,
   Plus,
   RefreshCw,
   Send,
@@ -82,13 +83,15 @@ export default function AdminPanelPage() {
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState('');
   const [supportDrafts, setSupportDrafts] = useState<Record<string, string>>({});
+  const [p2pChatDrafts, setP2pChatDrafts] = useState<Record<string, string>>({});
 
   // Full User & KYC Document Inspector Drawer/Modal
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
   const [walletAdjInput, setWalletAdjInput] = useState<string>('100');
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
 
-  // Add P2P Merchant Form
+  // Add / Edit P2P Merchant Form
+  const [editingMerchantId, setEditingMerchantId] = useState<string | null>(null);
   const [mName, setMName] = useState('');
   const [mFullName, setMFullName] = useState('');
   const [mUpiId, setMUpiId] = useState('');
@@ -119,16 +122,22 @@ export default function AdminPanelPage() {
   };
 
   useEffect(() => {
-    fetch('/api/admin/auth', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        setIsAdmin(Boolean(d.authenticated));
-        setAdminConfigured(d.adminConfigured !== false);
-        if (d.authenticated) {
-          loadOverview();
-        }
-      })
-      .finally(() => setAuthChecked(true));
+    const syncAdmin = () => {
+      fetch('/api/admin/auth', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          setIsAdmin(Boolean(d.authenticated));
+          setAdminConfigured(d.adminConfigured !== false);
+          if (d.authenticated) {
+            loadOverview();
+          }
+        })
+        .finally(() => setAuthChecked(true));
+    };
+    syncAdmin();
+    const onPageShow = () => syncAdmin();
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
   }, []);
 
   useEffect(() => {
@@ -192,11 +201,51 @@ export default function AdminPanelPage() {
     }
   };
 
-  const handleAddMerchant = async (e: React.FormEvent) => {
+  const resetMerchantForm = () => {
+    setEditingMerchantId(null);
+    setMName('');
+    setMFullName('');
+    setMUpiId('');
+    setMPhone('');
+    setMBankName('');
+    setMAccountNo('');
+    setMIfsc('');
+    setMSide('BUY');
+    setMAsset('USDT');
+    setMPrice('1');
+    setMMinLimit('10');
+    setMMaxLimit('50000');
+    setMAvailUnits('100000');
+    setMMethods(['UPI', 'Google Pay', 'PhonePe', 'Paytm']);
+    setMTopPick(true);
+  };
+
+  const handleStartEditMerchant = (m: P2POffer) => {
+    setEditingMerchantId(m.id);
+    setMName(m.merchantName);
+    setMFullName(m.fullName);
+    setMUpiId(m.upiId);
+    setMPhone(m.phone || '');
+    setMBankName(m.bankName || '');
+    setMAccountNo(m.accountNumber || '');
+    setMIfsc(m.ifscCode || '');
+    setMSide(m.side);
+    setMAsset(m.assetSymbol);
+    setMPrice(String(m.priceInr));
+    setMMinLimit(String(m.minLimitInr));
+    setMMaxLimit(String(m.maxLimitInr));
+    setMAvailUnits(String(m.availableUnits));
+    setMMethods(m.paymentMethods.length > 0 ? m.paymentMethods : ['UPI']);
+    setMTopPick(m.isTopPick);
+  };
+
+  const handleAddOrUpdateMerchant = async (e: React.FormEvent) => {
     e.preventDefault();
+    const isEditing = Boolean(editingMerchantId);
     const ok = await runAdminAction(
       {
-        action: 'add_p2p_merchant',
+        action: isEditing ? 'update_p2p_merchant' : 'add_p2p_merchant',
+        ...(isEditing ? { id: editingMerchantId } : {}),
         merchantName: mName,
         fullName: mFullName,
         upiId: mUpiId,
@@ -207,22 +256,18 @@ export default function AdminPanelPage() {
         side: mSide,
         assetSymbol: mAsset,
         priceInr: Number(mPrice || 1),
-        minLimitInr: Number(mMinLimit || 1000),
+        minLimitInr: Number(mMinLimit || 10),
         maxLimitInr: Number(mMaxLimit || 50000),
         availableUnits: Number(mAvailUnits || 100000),
         paymentMethods: mMethods,
         isTopPick: mTopPick,
       },
-      `Registered P2P person "${mName}" with UPI ID ${mUpiId}!`
+      isEditing
+        ? `Updated P2P person "${mName}" (${mUpiId})!`
+        : `Registered P2P person "${mName}" with UPI ID ${mUpiId}!`
     );
     if (ok) {
-      setMName('');
-      setMFullName('');
-      setMUpiId('');
-      setMPhone('');
-      setMBankName('');
-      setMAccountNo('');
-      setMIfsc('');
+      resetMerchantForm();
     }
   };
 
@@ -560,12 +605,31 @@ export default function AdminPanelPage() {
       {activeTab === 'merchants' && (
         <div className="grid gap-6 lg:grid-cols-12">
           <form
-            onSubmit={handleAddMerchant}
+            onSubmit={handleAddOrUpdateMerchant}
             className="space-y-3 rounded-3xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] p-5 text-xs lg:col-span-5"
           >
-            <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--ct-text)]">
-              <Plus className="h-4 w-4 text-[#F0B90B]" />
-              <span>Register New P2P Person / Merchant</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--ct-text)]">
+                {editingMerchantId ? (
+                  <Pencil className="h-4 w-4 text-[#F0B90B]" />
+                ) : (
+                  <Plus className="h-4 w-4 text-[#F0B90B]" />
+                )}
+                <span>
+                  {editingMerchantId
+                    ? 'Edit P2P Person / Merchant'
+                    : 'Register New P2P Person / Merchant'}
+                </span>
+              </div>
+              {editingMerchantId && (
+                <button
+                  type="button"
+                  onClick={resetMerchantForm}
+                  className="rounded-lg border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-1 text-[11px] font-bold text-[var(--ct-text-muted)] hover:text-[var(--ct-text)]"
+                >
+                  Cancel Edit
+                </button>
+              )}
             </div>
             <p className="text-[11px] text-[var(--ct-text-muted)]">
               When any user opens an order with this P2P person and requests payment/UPI details, the system automatically returns the UPI &amp; bank details saved here.
@@ -733,7 +797,9 @@ export default function AdminPanelPage() {
               disabled={busy}
               className="w-full rounded-xl bg-[#FCD535] py-3 font-extrabold text-[#181A20] hover:bg-[#F0B90B] disabled:opacity-50"
             >
-              Add P2P Person to Marketplace
+              {editingMerchantId
+                ? 'Save P2P Person Changes'
+                : 'Add P2P Person to Marketplace'}
             </button>
           </form>
 
@@ -779,6 +845,14 @@ export default function AdminPanelPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEditMerchant(m)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[var(--ct-border)] bg-[var(--ct-surface)] px-3 py-1.5 font-bold text-[var(--ct-text)] hover:border-[#FCD535]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -907,6 +981,119 @@ export default function AdminPanelPage() {
                           </button>
                         </div>
                       )}
+
+                      {/* Live Buyer <-> Admin Payment Details Conversation */}
+                      <div className="mt-3 w-full max-w-xl space-y-2 rounded-2xl border border-[var(--ct-border)] bg-[var(--ct-surface)] p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-[var(--ct-text)]">
+                            Live Order Chat ({ord.chatMessages.length})
+                          </span>
+                          {ord.status === 'PENDING_PAYMENT' &&
+                            ord.chatMessages[ord.chatMessages.length - 1]?.sender === 'buyer' && (
+                              <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-500">
+                                User Waiting for Payment Details
+                              </span>
+                            )}
+                        </div>
+
+                        <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] p-2.5 text-[11px]">
+                          {ord.chatMessages.map((cm) => (
+                            <div
+                              key={cm.id}
+                              className={`rounded-lg px-2.5 py-1.5 ${
+                                cm.sender === 'merchant'
+                                  ? 'ml-4 border border-emerald-500/30 bg-emerald-500/10'
+                                  : cm.sender === 'buyer'
+                                    ? 'mr-4 border border-[#FCD535]/40 bg-[#FCD535]/10'
+                                    : 'bg-[var(--ct-surface)] text-[var(--ct-text-dim)]'
+                              }`}
+                            >
+                              <div className="flex justify-between text-[9px] font-bold uppercase text-[var(--ct-text-dim)]">
+                                <span>
+                                  {cm.sender === 'merchant'
+                                    ? 'Admin (Merchant Desk)'
+                                    : cm.sender === 'buyer'
+                                      ? buyer?.fullName || 'Buyer'
+                                      : 'System'}
+                                </span>
+                                <span className="font-mono">
+                                  {new Date(cm.timestamp).toLocaleTimeString([], {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 whitespace-pre-wrap text-[var(--ct-text)]">
+                                {cm.text}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {ord.status !== 'CANCELLED' && (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              const draft = (p2pChatDrafts[ord.id] || '').trim();
+                              if (!draft) return;
+                              const ok = await runAdminAction(
+                                {
+                                  action: 'manage_p2p_order',
+                                  userId: ord.userId,
+                                  orderId: ord.id,
+                                  operation: 'admin_chat',
+                                  message: draft,
+                                },
+                                `Sent payment reply to order #${ord.orderNumber}`
+                              );
+                              if (ok) {
+                                setP2pChatDrafts((prev) => ({ ...prev, [ord.id]: '' }));
+                              }
+                            }}
+                            className="flex flex-wrap gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              value={p2pChatDrafts[ord.id] || ''}
+                              onChange={(e) =>
+                                setP2pChatDrafts((prev) => ({
+                                  ...prev,
+                                  [ord.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Type UPI ID, bank details, or message..."
+                              className="min-w-[180px] flex-1 rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-3 py-1.5 text-xs text-[var(--ct-text)] outline-none focus:border-[#FCD535]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const bankTxt =
+                                  ord.beneficiaryBankName && ord.beneficiaryAccountNumber
+                                    ? ` | Bank: ${ord.beneficiaryBankName} A/C ${ord.beneficiaryAccountNumber} IFSC ${ord.beneficiaryIfsc}`
+                                    : '';
+                                const phoneTxt = ord.beneficiaryPhone
+                                  ? ` | Mobile: ${ord.beneficiaryPhone}`
+                                  : '';
+                                setP2pChatDrafts((prev) => ({
+                                  ...prev,
+                                  [ord.id]: `Payment Details for Order #${ord.orderNumber}: UPI ID: ${ord.beneficiaryUpi} (${ord.beneficiaryName || ord.merchantName})${phoneTxt}${bankTxt}. Please transfer ${ord.fiatAmountInr} USDT and upload your UTR + screenshot.`,
+                                }));
+                              }}
+                              className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-[var(--ct-bull)] hover:bg-emerald-500/20"
+                            >
+                              Insert Reg. UPI
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={busy || !(p2pChatDrafts[ord.id] || '').trim()}
+                              className="inline-flex items-center gap-1 rounded-xl bg-[#FCD535] px-3 py-1.5 text-[11px] font-extrabold text-[#181A20] hover:bg-[#F0B90B] disabled:opacity-50"
+                            >
+                              <Send className="h-3 w-3" />
+                              Send
+                            </button>
+                          </form>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
@@ -971,6 +1158,48 @@ export default function AdminPanelPage() {
                           </button>
                         </>
                       )}
+
+                      {ord.paymentProofData && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            runAdminAction(
+                              {
+                                action: 'manage_p2p_order',
+                                userId: ord.userId,
+                                orderId: ord.id,
+                                operation: 'clear_proof',
+                              },
+                              `Deleted uploaded proof image from P2P order #${ord.orderNumber} to free database storage.`
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-[var(--ct-border)] bg-[var(--ct-surface)] px-3 py-2 font-bold text-[var(--ct-text-muted)] hover:border-rose-500/40 hover:text-[var(--ct-bear)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete Proof
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          runAdminAction(
+                            {
+                              action: 'manage_p2p_order',
+                              userId: ord.userId,
+                              orderId: ord.id,
+                              operation: 'delete',
+                            },
+                            `Deleted P2P order #${ord.orderNumber} from database.`
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 font-bold text-[var(--ct-bear)] hover:bg-rose-500/20"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete Order
+                      </button>
                     </div>
                   </div>
                 );
@@ -1049,46 +1278,67 @@ export default function AdminPanelPage() {
                       </span>
                     </td>
                     <td className="py-3 text-right">
-                      {tx.status === 'created' && (
-                        <div className="inline-flex gap-1.5">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              runAdminAction(
-                                {
-                                  action: 'manage_transaction',
-                                  userId: tx.userId,
-                                  paymentOrderId: tx.paymentOrderId,
-                                  operation: 'approve',
-                                },
-                                `Verified & completed ${formatInr(tx.amountInr)} into user account!`
-                              )
-                            }
-                            className="rounded-lg bg-[#0ECB81] px-2.5 py-1.5 font-bold text-white"
-                          >
-                            Verify &amp; Credit
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              runAdminAction(
-                                {
-                                  action: 'manage_transaction',
-                                  userId: tx.userId,
-                                  paymentOrderId: tx.paymentOrderId,
-                                  operation: 'reject',
-                                },
-                                `Rejected payment ${tx.paymentOrderId}`
-                              )
-                            }
-                            className="rounded-lg border border-rose-500/40 px-2.5 py-1.5 font-bold text-[var(--ct-bear)]"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
+                      <div className="inline-flex items-center gap-1.5">
+                        {tx.status === 'created' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                runAdminAction(
+                                  {
+                                    action: 'manage_transaction',
+                                    userId: tx.userId,
+                                    paymentOrderId: tx.paymentOrderId,
+                                    operation: 'approve',
+                                  },
+                                  `Verified & completed ${formatInr(tx.amountInr)} into user account!`
+                                )
+                              }
+                              className="rounded-lg bg-[#0ECB81] px-2.5 py-1.5 font-bold text-white"
+                            >
+                              Verify &amp; Credit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                runAdminAction(
+                                  {
+                                    action: 'manage_transaction',
+                                    userId: tx.userId,
+                                    paymentOrderId: tx.paymentOrderId,
+                                    operation: 'reject',
+                                  },
+                                  `Rejected payment ${tx.paymentOrderId}`
+                                )
+                              }
+                              className="rounded-lg border border-rose-500/40 px-2.5 py-1.5 font-bold text-[var(--ct-bear)]"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title="Delete transaction record"
+                          onClick={() =>
+                            runAdminAction(
+                              {
+                                action: 'manage_transaction',
+                                userId: tx.userId,
+                                paymentOrderId: tx.paymentOrderId,
+                                operation: 'delete',
+                              },
+                              `Deleted transaction ${tx.paymentOrderId}`
+                            )
+                          }
+                          className="rounded-lg border border-[var(--ct-border)] p-1.5 text-[var(--ct-text-dim)] hover:border-rose-500/40 hover:text-[var(--ct-bear)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   );

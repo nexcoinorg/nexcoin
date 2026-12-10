@@ -82,13 +82,41 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [otpLengthMode, setOtpLengthMode] = useState<6 | 8>(6);
   const otpInputRef = useRef<HTMLInputElement | null>(null);
+  const otpBoxRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
     if (resendTimer <= 0) return;
     const t = setTimeout(() => setResendTimer((v) => v - 1), 1000);
     return () => clearTimeout(t);
   }, [resendTimer]);
+
+  // Prevent authenticated users from revisiting login, signup, or completed verification
+  useEffect(() => {
+    if (portfolio?.authenticated && portfolio.user) {
+      if (initialView === 'login' || initialView === 'signup') {
+        router.replace(
+          portfolio.user.kycStatus === 'verified' ? '/dashboard' : '/auth/verify'
+        );
+      } else if (
+        initialView === 'verify' &&
+        portfolio.user.kycStatus === 'verified' &&
+        step === 'kyc'
+      ) {
+        router.replace('/dashboard');
+      }
+    }
+  }, [portfolio, initialView, router, step]);
+
+  // Re-check auth if browser Back/Forward restores page from bfcache
+  useEffect(() => {
+    const handlePageShow = () => {
+      void refreshPortfolio();
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [refreshPortfolio]);
 
   const handleStartAuth = async (
     e: React.FormEvent,
@@ -118,9 +146,16 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
       setMaskedEmailSent(data.maskedEmail || emailInput.trim());
       setOtpProvider(data.provider || 'email');
       setOtpValue('');
+      setOtpLengthMode(data.provider === 'supabase-auth' ? 8 : 6);
       setResendTimer(30);
       setStep('otp');
-      setTimeout(() => otpInputRef.current?.focus(), 100);
+      setTimeout(() => {
+        if (otpBoxRefs.current[0]) {
+          otpBoxRefs.current[0].focus();
+        } else {
+          otpInputRef.current?.focus();
+        }
+      }, 100);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Network error');
     } finally {
@@ -166,7 +201,11 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
       }
       await refreshPortfolio();
       if (initialView === 'login' && data.user?.kycStatus === 'verified') {
-        router.push('/dashboard');
+        router.replace('/dashboard');
+        return;
+      }
+      if (initialView === 'login' || initialView === 'signup') {
+        router.replace('/auth/verify');
         return;
       }
       setStep('kyc');
@@ -330,12 +369,23 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
     }
   };
 
+  if (
+    portfolio?.authenticated &&
+    portfolio.user &&
+    (initialView === 'login' || initialView === 'signup')
+  ) {
+    return (
+      <div className="mx-auto flex max-w-md items-center justify-center px-4 py-16 text-center text-xs font-semibold text-[var(--ct-text-muted)]">
+        Already signed in as {portfolio.user.email}. Redirecting to your account...
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto flex max-w-5xl items-center justify-center px-4 py-12 lg:py-16">
+    <div className="mx-auto flex w-full max-w-5xl items-center justify-center px-3 py-6 pb-24 sm:px-4 sm:py-10 sm:pb-12 lg:py-14">
       <div
-        className={`w-full rounded-3xl border border-[var(--ct-border)] bg-[var(--ct-surface)] p-7 shadow-xl sm:p-9 ${
-          step === 'kyc' || step === 'complete' ? 'max-w-[620px]' : 'max-w-[460px]'
-        }`}
+        className={`w-full overflow-hidden rounded-2xl border border-[var(--ct-border)] bg-[var(--ct-surface)] p-4 shadow-xl sm:rounded-3xl sm:p-7 lg:p-9 ${step === 'kyc' || step === 'complete' ? 'max-w-[620px]' : 'max-w-[460px]'
+          }`}
       >
         {errorMsg && (
           <div className="mb-5 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-[var(--ct-bear)]">
@@ -351,9 +401,6 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
               <h1 className="text-3xl font-extrabold tracking-tight text-[var(--ct-text)]">
                 {initialView === 'signup' ? 'Create Account' : 'Log in'}
               </h1>
-              <p className="mt-1 text-xs text-[var(--ct-text-muted)]">
-                Real-time 6-digit OTP verification is delivered directly to your email inbox.
-              </p>
             </div>
 
             <form onSubmit={(e) => handleStartAuth(e)} className="space-y-4">
@@ -375,7 +422,7 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[var(--ct-text-muted)]">
-                  Email Address (for Real-Time OTP)
+                  Email Address
                 </label>
                 <input
                   type="email"
@@ -389,7 +436,7 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[var(--ct-text-muted)]">
-                  Phone Number (Optional, without country code)
+                  Phone Number
                 </label>
                 <input
                   type="text"
@@ -495,69 +542,155 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
         {/* STEP 2: REAL-TIME EMAIL OTP VERIFICATION */}
         {step === 'otp' && (
           <form onSubmit={handleVerifyOtp} className="space-y-5">
-            <button
-              type="button"
-              onClick={() => setStep('credentials')}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ct-text-muted)] hover:text-[var(--ct-text)]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Change Email
-            </button>
-
-            <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FCD535]/20 px-3 py-1 text-[11px] font-bold text-[#8F6B00] dark:text-[#FCD535]">
-                <KeyRound className="h-3.5 w-3.5" />
-                Real-Time Email OTP ({otpProvider || 'email'})
-              </div>
-              <h2 className="mt-3 text-2xl font-extrabold text-[var(--ct-text)]">
-                Check Your Email Inbox
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ct-text-muted)]">
-                We sent a real verification code to{' '}
-                <strong className="text-[var(--ct-text)]">{maskedEmailSent}</strong>.
-                Enter the 6-digit (or 8-digit) code from the email below.
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[var(--ct-text-muted)]">
-                Email Verification Code
-              </label>
-              <input
-                ref={otpInputRef}
-                type="text"
-                inputMode="numeric"
-                maxLength={8}
-                required
-                value={otpValue}
-                onChange={(e) => setOtpValue(e.target.value.replace(/\D/g, ''))}
-                placeholder="Enter OTP from email"
-                className="w-full rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-card)] px-4 py-3.5 text-center font-mono text-2xl font-extrabold tracking-[0.35em] text-[var(--ct-text)] outline-none focus:border-[#F0B90B]"
-              />
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-[var(--ct-text-muted)]">
-              <span>
-                {resendTimer > 0
-                  ? `Resend available in ${resendTimer}s`
-                  : 'Didn’t receive the email? Check spam or resend.'}
-              </span>
+            <div className="flex items-center justify-between">
               <button
                 type="button"
-                disabled={resendTimer > 0 || loading}
-                onClick={handleResendAuthOtp}
-                className="font-bold text-[#8F6B00] disabled:opacity-40 dark:text-[#FCD535]"
+                onClick={() => setStep('credentials')}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ct-text-muted)] transition hover:text-[var(--ct-text)]"
               >
-                Resend OTP
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Change Email
               </button>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ct-bull)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--ct-bull)]" />
+                Encrypted OTP ({otpProvider || 'email'})
+              </span>
+            </div>
+
+            <div className="flex items-start gap-3.5 rounded-2xl border border-[var(--ct-border)] bg-[var(--ct-card)] p-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-emerald-500 text-white shadow-md">
+                <KeyRound className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xl font-extrabold tracking-tight text-[var(--ct-text)] sm:text-2xl">
+                  Check Your Email Inbox
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--ct-text-muted)]">
+                  We dispatched a real-time verification code to{' '}
+                  <strong className="break-all text-[var(--ct-text)]">
+                    {maskedEmailSent}
+                  </strong>
+                  . Enter the {otpLengthMode}-digit code below.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <label className="font-bold text-[var(--ct-text)]">
+                  Verification Code
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpValue('');
+                    setOtpLengthMode((m) => (m === 6 ? 8 : 6));
+                  }}
+                  className="font-semibold text-[var(--ct-accent)] hover:underline"
+                >
+                  {otpLengthMode === 6 ? 'Received 8 digits?' : 'Switch to 6 digits'}
+                </button>
+              </div>
+
+              {otpLengthMode === 6 ? (
+                <div
+                  className="grid grid-cols-6 gap-2 sm:gap-2.5"
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData
+                      .getData('text')
+                      .replace(/\D/g, '')
+                      .slice(0, 6);
+                    if (pasted) {
+                      e.preventDefault();
+                      setOtpValue(pasted);
+                      const nextIdx = Math.min(5, pasted.length);
+                      otpBoxRefs.current[nextIdx]?.focus();
+                    }
+                  }}
+                >
+                  {[0, 1, 2, 3, 4, 5].map((idx) => {
+                    const digit = otpValue[idx] || '';
+                    return (
+                      <input
+                        key={idx}
+                        ref={(el) => {
+                          otpBoxRefs.current[idx] = el;
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                        aria-label={`OTP digit ${idx + 1}`}
+                        value={digit}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => {
+                          const ch = e.target.value.replace(/\D/g, '').slice(-1);
+                          const chars = otpValue.padEnd(6, ' ').split('');
+                          chars[idx] = ch || ' ';
+                          const nextVal = chars.join('').replace(/\s+$/g, '').replace(/\s/g, '');
+                          setOtpValue(nextVal);
+                          if (ch && idx < 5) {
+                            otpBoxRefs.current[idx + 1]?.focus();
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Backspace' && !digit && idx > 0) {
+                            const chars = otpValue.split('');
+                            chars[idx - 1] = '';
+                            setOtpValue(chars.join(''));
+                            otpBoxRefs.current[idx - 1]?.focus();
+                          } else if (e.key === 'ArrowLeft' && idx > 0) {
+                            otpBoxRefs.current[idx - 1]?.focus();
+                          } else if (e.key === 'ArrowRight' && idx < 5) {
+                            otpBoxRefs.current[idx + 1]?.focus();
+                          }
+                        }}
+                        className={`h-12 w-full rounded-xl border bg-[var(--ct-card)] text-center font-mono text-xl font-extrabold text-[var(--ct-text)] outline-none transition sm:h-14 sm:text-2xl ${
+                          digit
+                            ? 'border-[#F0B90B] ring-2 ring-[#FCD535]/20'
+                            : 'border-[var(--ct-border-strong)] focus:border-[#F0B90B] focus:ring-2 focus:ring-[#FCD535]/20'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <input
+                  ref={otpInputRef}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={8}
+                  required
+                  value={otpValue}
+                  onChange={(e) => setOtpValue(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Enter 8-digit code"
+                  className="w-full rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-card)] px-4 py-3.5 text-center font-mono text-xl font-extrabold tracking-[0.28em] text-[var(--ct-text)] placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:tracking-normal placeholder:text-[var(--ct-text-dim)] outline-none focus:border-[#F0B90B] focus:ring-2 focus:ring-[#FCD535]/20"
+                />
+              )}
+
+              <div className="flex items-center justify-between rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)]/60 px-3 py-2 text-[11px] text-[var(--ct-text-muted)]">
+                <span>
+                  {resendTimer > 0
+                    ? `Expires in 10m • Resend in ${resendTimer}s`
+                    : 'Didn’t receive it? Check spam or resend.'}
+                </span>
+                <button
+                  type="button"
+                  disabled={resendTimer > 0 || loading}
+                  onClick={handleResendAuthOtp}
+                  className="font-bold text-[#8F6B00] hover:underline disabled:opacity-40 dark:text-[#FCD535]"
+                >
+                  Resend Code
+                </button>
+              </div>
             </div>
 
             <button
               type="submit"
               disabled={loading || otpValue.trim().length < 6}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FCD535] py-3.5 text-sm font-bold text-[#181A20] hover:bg-[#F0B90B] disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FCD535] py-3.5 text-sm font-extrabold text-[#181A20] shadow-sm transition hover:bg-[#F0B90B] disabled:opacity-50"
             >
-              <span>{loading ? 'Verifying with Server...' : 'Verify Email OTP'}</span>
+              <span>{loading ? 'Verifying Code...' : 'Verify & Continue'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
@@ -583,14 +716,14 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
               </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmitKyc} className="space-y-6">
+            <form onSubmit={handleSubmitKyc} className="space-y-5 sm:space-y-6">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-[var(--ct-bull)]">
-                  <UserCheck className="h-3.5 w-3.5" />
-                  Biometric, Document & Email OTP KYC
+                  <UserCheck className="h-3.5 w-3.5 shrink-0" />
+                  Biometric, Document &amp; Email OTP KYC
                 </div>
-                <h2 className="mt-2 text-2xl font-extrabold text-[var(--ct-text)]">
-                  Scan ID, Verify Face & Confirm Email OTP
+                <h2 className="mt-2 text-xl font-extrabold leading-tight text-[var(--ct-text)] sm:text-2xl">
+                  Scan ID, Verify Face &amp; Confirm Email OTP
                 </h2>
               </div>
 
@@ -662,17 +795,16 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
                   />
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 flex items-center justify-between text-xs font-semibold text-[var(--ct-text-muted)]">
+                    <label className="mb-1 flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-[var(--ct-text-muted)]">
                       <span>PAN Number *</span>
                       {pan && (
                         <span
-                          className={`font-mono text-[10px] ${
-                            isValidPanNumber(pan)
-                              ? 'text-[var(--ct-bull)]'
-                              : 'text-[var(--ct-bear)]'
-                          }`}
+                          className={`font-mono text-[10px] ${isValidPanNumber(pan)
+                            ? 'text-[var(--ct-bull)]'
+                            : 'text-[var(--ct-bear)]'
+                            }`}
                         >
                           {isValidPanNumber(pan) ? 'Valid PAN' : 'Invalid Format'}
                         </span>
@@ -689,15 +821,14 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 flex items-center justify-between text-xs font-semibold text-[var(--ct-text-muted)]">
+                    <label className="mb-1 flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-[var(--ct-text-muted)]">
                       <span>12-Digit Aadhaar Number *</span>
                       {aadhaarNumber && (
                         <span
-                          className={`font-mono text-[10px] ${
-                            isValidAadhaarVerhoeff(aadhaarNumber)
-                              ? 'text-[var(--ct-bull)]'
-                              : 'text-[var(--ct-bear)]'
-                          }`}
+                          className={`font-mono text-[10px] ${isValidAadhaarVerhoeff(aadhaarNumber)
+                            ? 'text-[var(--ct-bull)]'
+                            : 'text-[var(--ct-bear)]'
+                            }`}
                         >
                           {isValidAadhaarVerhoeff(aadhaarNumber)
                             ? 'Verhoeff OK'
@@ -707,6 +838,7 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
                     </label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       required
                       maxLength={14}
                       value={aadhaarNumber}
@@ -719,13 +851,14 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-[var(--ct-text-muted)]">
                       Bank Account Number (9–18 Digits) *
                     </label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       required
                       maxLength={18}
                       value={bankAccount}
@@ -735,15 +868,14 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 flex items-center justify-between text-xs font-semibold text-[var(--ct-text-muted)]">
+                    <label className="mb-1 flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-[var(--ct-text-muted)]">
                       <span>IFSC Code *</span>
                       {ifscCode && (
                         <span
-                          className={`font-mono text-[10px] ${
-                            isValidIfsc(ifscCode)
-                              ? 'text-[var(--ct-bull)]'
-                              : 'text-[var(--ct-bear)]'
-                          }`}
+                          className={`font-mono text-[10px] ${isValidIfsc(ifscCode)
+                            ? 'text-[var(--ct-bull)]'
+                            : 'text-[var(--ct-bear)]'
+                            }`}
                         >
                           {isValidIfsc(ifscCode) ? 'Valid IFSC' : 'Invalid'}
                         </span>
@@ -763,10 +895,10 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
               </div>
 
               {/* PART 4: REAL-TIME EMAIL STEP-UP OTP FOR KYC */}
-              <div className="space-y-3 rounded-2xl border border-[var(--ct-border)] bg-[var(--ct-card)] p-4">
-                <div className="flex items-center justify-between">
+              <div className="space-y-3 rounded-2xl border border-[var(--ct-border)] bg-[var(--ct-card)] p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--ct-text)]">
-                    <Mail className="h-4 w-4 text-[#F0B90B]" />
+                    <Mail className="h-4 w-4 shrink-0 text-[#F0B90B]" />
                     <span>4. Real-Time Email OTP Confirmation</span>
                   </div>
                   {kycOtpToken && (
@@ -784,13 +916,13 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
                         value={kycEmailForOtp || portfolio.user?.email || emailInput}
                         onChange={(e) => setKycEmailForOtp(e.target.value)}
                         placeholder="Confirm email for KYC OTP"
-                        className="flex-1 rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] px-3 py-2 text-xs text-[var(--ct-text)] outline-none"
+                        className="w-full min-w-0 flex-1 rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] px-3 py-2.5 text-xs text-[var(--ct-text)] outline-none"
                       />
                       <button
                         type="button"
                         disabled={kycOtpBusy}
                         onClick={handleSendKycOtp}
-                        className="rounded-xl bg-[#FCD535] px-4 py-2 text-xs font-bold text-[#181A20] hover:bg-[#F0B90B] disabled:opacity-50"
+                        className="w-full shrink-0 rounded-xl bg-[#FCD535] px-4 py-2.5 text-xs font-bold text-[#181A20] hover:bg-[#F0B90B] disabled:opacity-50 sm:w-auto"
                       >
                         {kycOtpBusy ? 'Sending...' : 'Send Email OTP'}
                       </button>
@@ -807,13 +939,13 @@ export function AuthOnboardingView({ initialView }: AuthOnboardingViewProps) {
                             setKycOtpInput(e.target.value.replace(/\D/g, ''))
                           }
                           placeholder={`Enter code sent to ${kycOtpSentTo}`}
-                          className="flex-1 rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] px-3 py-2 font-mono text-xs text-[var(--ct-text)] outline-none"
+                          className="w-full min-w-0 flex-1 rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] px-3 py-2.5 font-mono text-xs text-[var(--ct-text)] outline-none"
                         />
                         <button
                           type="button"
                           disabled={kycOtpBusy || kycOtpInput.length < 6}
                           onClick={handleVerifyKycOtp}
-                          className="rounded-xl bg-[var(--ct-bull)] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                          className="w-full shrink-0 rounded-xl bg-[var(--ct-bull)] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50 sm:w-auto"
                         >
                           Confirm OTP
                         </button>

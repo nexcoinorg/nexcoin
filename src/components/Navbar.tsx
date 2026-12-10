@@ -248,7 +248,7 @@ export function Navbar() {
             <>
               <button
                 type="button"
-                onClick={() => openCheckout({ purpose: 'deposit', amountInr: 100 })}
+                onClick={() => openCheckout({ purpose: 'deposit', amountInr: 200 })}
                 className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-[var(--ct-bull)] transition hover:bg-emerald-500/20 sm:gap-1.5 sm:px-3 sm:py-2"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -393,7 +393,7 @@ export function Navbar() {
                     type="button"
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      openCheckout({ purpose: 'deposit', amountInr: 100 });
+                      openCheckout({ purpose: 'deposit', amountInr: 200 });
                     }}
                     className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-[var(--ct-bull)]"
                   >

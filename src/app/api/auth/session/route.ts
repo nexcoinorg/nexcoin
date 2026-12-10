@@ -1,10 +1,27 @@
 import { NextResponse } from 'next/server';
 import { dispatchRealEmailOtp, type OtpPurpose } from '@/lib/otp-service';
-import { setPendingOtpCookie } from '@/lib/session';
-import { findOrCreateUserProfile } from '@/lib/store';
+import {
+  getActiveUserIdFromSession,
+  setPendingOtpCookie,
+} from '@/lib/session';
+import { findOrCreateUserProfile, getPortfolioSnapshot } from '@/lib/store';
 
 export async function POST(request: Request) {
   try {
+    const existingUserId = await getActiveUserIdFromSession();
+    if (existingUserId) {
+      const snap = await getPortfolioSnapshot(existingUserId);
+      if (snap.authenticated && snap.user) {
+        return NextResponse.json(
+          {
+            error:
+              'You are already signed in. Sign out first to switch accounts.',
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const body = (await request.json()) as {
       mode?: 'login' | 'signup' | 'recovery';
       identifier?: string;

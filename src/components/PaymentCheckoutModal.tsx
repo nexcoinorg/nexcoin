@@ -20,7 +20,7 @@ import { BRAND_CONFIG } from '@/config/brand';
 import { formatInr } from '@/lib/format';
 import type { DirectPaymentChannel, PaymentPurpose } from '@/types/trading';
 
-const DEPOSIT_PRESETS = [50, 250, 500, 1000];
+const DEPOSIT_PRESETS = [200, 500, 1000, 2500];
 
 export function PaymentCheckoutModal() {
   const { checkoutModal } = useMarket();
@@ -41,7 +41,11 @@ function PaymentCheckoutContent({
   const { closeCheckout, refreshPortfolio, portfolio, stocks } = useMarket();
 
   const [purpose, setPurpose] = useState<PaymentPurpose>(initialRequest.purpose);
-  const [amountInr, setAmountInr] = useState<number>(initialRequest.amountInr || 100);
+  const [amountInr, setAmountInr] = useState<number>(
+    initialRequest.purpose === 'deposit'
+      ? Math.max(200, initialRequest.amountInr || 200)
+      : initialRequest.amountInr || 200
+  );
   const [symbol, setSymbol] = useState<string>(initialRequest.symbol || 'BTC');
   const [quantity, setQuantity] = useState<number>(initialRequest.quantity || 0.01);
 
@@ -104,7 +108,7 @@ function PaymentCheckoutContent({
     }, 4000);
     return () => clearInterval(timer);
   }, [submittedReceipt, submittedTxStatus, refreshPortfolio]);
-  const upiUri = `upi://pay?pa=${encodeURIComponent(adminUpi)}&pn=${encodeURIComponent(adminLabel)}&am=${encodeURIComponent(String(Math.max(10, effectiveAmount)))}&cu=USDT`;
+  const upiUri = `upi://pay?pa=${encodeURIComponent(adminUpi)}&pn=${encodeURIComponent(adminLabel)}&am=${encodeURIComponent(String(Math.max(purpose === 'deposit' ? 200 : 10, effectiveAmount)))}&cu=USDT`;
 
   const handleSendPaymentOtp = async () => {
     setPayOtpBusy(true);
@@ -153,6 +157,16 @@ function PaymentCheckoutContent({
   };
 
   const handleSubmitDirectPayment = async () => {
+    if (
+      purpose === 'deposit' &&
+      (!Number.isFinite(effectiveAmount) ||
+        effectiveAmount < 200 ||
+        effectiveAmount > 100000)
+    ) {
+      setErrorMsg('Minimum deposit is 200 USDT (maximum 100,000 USDT).');
+      return;
+    }
+
     if (!payOtpToken) {
       setErrorMsg('Verify your real-time Payment Email OTP before continuing.');
       return;
@@ -378,12 +392,15 @@ function PaymentCheckoutContent({
 
               {purpose === 'deposit' && (
                 <div className="space-y-2.5">
-                  <label className="block text-xs font-semibold text-[var(--ct-text-muted)]">
-                    Amount (USDT)
+                  <label className="flex items-center justify-between text-xs font-semibold text-[var(--ct-text-muted)]">
+                    <span>Amount (USDT)</span>
+                    <span className="font-mono text-[11px] font-bold text-[var(--ct-text-dim)]">
+                      Min 200 USDT
+                    </span>
                   </label>
                   <input
                     type="number"
-                    min={10}
+                    min={200}
                     max={100000}
                     value={amountInr}
                     onChange={(e) => setAmountInr(Number(e.target.value))}

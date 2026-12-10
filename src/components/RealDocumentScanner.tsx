@@ -475,16 +475,16 @@ export function RealDocumentScanner({
       )}
 
       {scannedResult ? (
-        <div className="space-y-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-4">
-          <div className="flex items-center justify-between">
+        <div className="space-y-3 overflow-hidden rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--ct-bull)]">
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{labelReadable} Verified via OCR</span>
             </div>
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--ct-border)] bg-[var(--ct-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ct-text)]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--ct-border)] bg-[var(--ct-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ct-text)]"
             >
               <RotateCcw className="h-3 w-3" />
               Rescan
@@ -496,9 +496,9 @@ export function RealDocumentScanner({
             <img
               src={scannedResult.previewUrl}
               alt="Scanned ID document preview"
-              className="h-28 w-full rounded-xl border border-[var(--ct-border)] object-cover sm:col-span-5"
+              className="h-32 w-full rounded-xl border border-[var(--ct-border)] bg-black/5 object-contain sm:col-span-5"
             />
-            <div className="space-y-1.5 text-xs sm:col-span-7">
+            <div className="min-w-0 space-y-1.5 text-xs sm:col-span-7">
               <div className="flex justify-between">
                 <span className="text-[var(--ct-text-dim)]">OCR Confidence</span>
                 <span className="font-mono font-bold text-[var(--ct-bull)]">
@@ -539,29 +539,29 @@ export function RealDocumentScanner({
               autoPlay
               playsInline
               muted
-              className="h-56 w-full object-cover"
+              className="aspect-[16/10] max-h-56 w-full object-cover"
             />
-            <div className="pointer-events-none absolute inset-4 rounded-xl border-2 border-dashed border-[#FCD535]/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
-            <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[10px] font-semibold text-white">
+            <div className="pointer-events-none absolute inset-3 rounded-xl border-2 border-dashed border-[#FCD535]/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)] sm:inset-4" />
+            <div className="pointer-events-none absolute bottom-2 left-1/2 w-[90%] max-w-xs -translate-x-1/2 truncate rounded-full bg-black/75 px-3 py-1 text-center text-[10px] font-semibold text-white">
               Align {labelReadable} inside frame
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
             <button
               type="button"
               onClick={stopCamera}
-              className="rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-xs font-bold text-white"
+              className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs font-bold text-white"
             >
               Cancel Camera
             </button>
             <button
               type="button"
               onClick={handleCaptureFromCamera}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FCD535] py-2.5 text-xs font-bold text-[#181A20]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FCD535] px-3 py-2.5 text-xs font-bold text-[#181A20]"
             >
-              <FileScan className="h-4 w-4" />
-              Capture &amp; Verify OCR
+              <FileScan className="h-4 w-4 shrink-0" />
+              Capture &amp; Verify
             </button>
           </div>
         </div>
@@ -608,21 +608,21 @@ export function RealDocumentScanner({
             className="hidden"
           />
 
-          <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+          <div className="mt-3.5 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:gap-2.5">
             <button
               type="button"
               onClick={startDocumentCamera}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FCD535] py-2.5 text-xs font-bold text-[#181A20] hover:bg-[#F0B90B]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#FCD535] px-3 py-2.5 text-xs font-bold text-[#181A20] hover:bg-[#F0B90B]"
             >
-              <Camera className="h-4 w-4" />
+              <Camera className="h-4 w-4 shrink-0" />
               Scan via Camera
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] py-2.5 text-xs font-bold text-[var(--ct-text)] hover:bg-[var(--ct-card-hover)]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] px-3 py-2.5 text-xs font-bold text-[var(--ct-text)] hover:bg-[var(--ct-card-hover)]"
             >
-              <Upload className="h-4 w-4" />
+              <Upload className="h-4 w-4 shrink-0" />
               Upload ID Photo
             </button>
           </div>

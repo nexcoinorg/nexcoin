@@ -18,8 +18,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: `${BRAND_CONFIG.companyName} — Global Spot, Futures & P2P Crypto Exchange (USDT)`,
+  title: `${BRAND_CONFIG.companyName} — India's #1 Secure P2P Crypto Exchange | Futures & Spot`,
   description: BRAND_CONFIG.tagline,
+  icons: {
+    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
+  },
 };
 
 export const viewport: Viewport = {

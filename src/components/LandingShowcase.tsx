@@ -107,6 +107,10 @@ export function LandingShowcase() {
 
   const handleQuickStart = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAuthenticated) {
+      router.push('/dashboard');
+      return;
+    }
     const val = quickIdentifier.trim();
     router.push(
       val
@@ -152,25 +156,37 @@ export function LandingShowcase() {
             </p>
 
             {/* Quick Start Onboarding Input */}
-            <form
-              onSubmit={handleQuickStart}
-              className="flex max-w-lg flex-col gap-2.5 rounded-2xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] p-2 shadow-xl sm:flex-row"
-            >
-              <input
-                type="text"
-                value={quickIdentifier}
-                onChange={(e) => setQuickIdentifier(e.target.value)}
-                placeholder="Enter +91 Mobile or Email to open account..."
-                className="flex-1 bg-transparent px-3.5 py-2.5 text-sm text-[var(--ct-text)] placeholder-[var(--ct-text-dim)] outline-none"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FCD535] px-5 py-3 text-sm font-bold text-[#181A20] shadow-sm transition hover:bg-[#F0B90B]"
+            {isAuthenticated ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FCD535] px-6 py-3 text-sm font-bold text-[#181A20] shadow-sm transition hover:bg-[#F0B90B]"
+                >
+                  <span>Go to Assets Dashboard</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleQuickStart}
+                className="flex max-w-lg flex-col gap-2.5 rounded-2xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] p-2 shadow-xl sm:flex-row"
               >
-                <span>Open Account</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={quickIdentifier}
+                  onChange={(e) => setQuickIdentifier(e.target.value)}
+                  placeholder="Enter +91 Mobile or Email to open account..."
+                  className="flex-1 bg-transparent px-3.5 py-2.5 text-sm text-[var(--ct-text)] placeholder-[var(--ct-text-dim)] outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FCD535] px-5 py-3 text-sm font-bold text-[#181A20] shadow-sm transition hover:bg-[#F0B90B]"
+                >
+                  <span>Open Account</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            )}
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
@@ -187,13 +203,15 @@ export function LandingShowcase() {
                 <BarChart3 className="h-4 w-4" />
                 Explore Live Markets
               </Link>
-              <Link
-                href="/auth/login"
-                className="inline-flex items-center gap-1.5 px-2 py-2 text-xs font-semibold text-[var(--ct-text-muted)] hover:text-[var(--ct-text)]"
-              >
-                <ShieldCheck className="h-4 w-4 text-[var(--ct-accent)]" />
-                Existing User? Log In
-              </Link>
+              {!isAuthenticated && (
+                <Link
+                  href="/auth/login"
+                  className="inline-flex items-center gap-1.5 px-2 py-2 text-xs font-semibold text-[var(--ct-text-muted)] hover:text-[var(--ct-text)]"
+                >
+                  <ShieldCheck className="h-4 w-4 text-[var(--ct-accent)]" />
+                  Existing User? Log In
+                </Link>
+              )}
             </div>
 
             {/* Hero Metrics Strip */}

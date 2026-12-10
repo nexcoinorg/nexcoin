@@ -7,7 +7,6 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
-  Clock,
   Headphones,
   Lock,
   Paperclip,
@@ -152,11 +151,11 @@ function SupportContent() {
       const json = await res.json();
       if (res.status === 401) {
         setAuthRequired(true);
-        setErrorMsg('Please sign in first to chat with Admin Support.');
+        setErrorMsg('Please sign in first to contact Support.');
         return;
       }
       if (!res.ok) {
-        setErrorMsg(json.error || 'Failed to send message to Support Admin.');
+        setErrorMsg(json.error || 'Failed to send message to Support.');
         return;
       }
       setTicket(json.ticket || null);
@@ -175,7 +174,7 @@ function SupportContent() {
   return (
     <div className="mx-auto flex min-h-[calc(100vh-180px)] max-w-2xl flex-col px-4 py-4 sm:py-6">
       <div className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-[var(--ct-border-strong)] bg-[var(--ct-surface)] shadow-2xl">
-        {/* Top Live Admin Support Header */}
+        {/* Top Customer Support Header */}
         <div className="flex items-center justify-between border-b border-[var(--ct-border)] px-4 py-3.5">
           <div className="flex items-center gap-3">
             <Link
@@ -187,38 +186,22 @@ function SupportContent() {
             </Link>
             <div>
               <div className="text-sm font-extrabold text-[var(--ct-text)]">
-                Live Admin Support Desk
+                Customer Support
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-[var(--ct-text-dim)]">
                 <span className="h-2 w-2 rounded-full bg-[#0ECB81]" />
                 <span>
-                  {BRAND_CONFIG.companyName} Support Team • Real Human Replies
+                  {BRAND_CONFIG.companyName} Help Desk • Live Support
                 </span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {ticket && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
-                  ticket.status === 'REPLIED'
-                    ? 'bg-emerald-500/15 text-[var(--ct-bull)]'
-                    : ticket.status === 'RESOLVED'
-                      ? 'bg-slate-500/15 text-[var(--ct-text-muted)]'
-                      : 'bg-amber-500/15 text-amber-500'
-                }`}
-              >
-                {ticket.status === 'REPLIED' ? (
-                  <CheckCircle2 className="h-3 w-3" />
-                ) : (
-                  <Clock className="h-3 w-3" />
-                )}
-                {ticket.status === 'OPEN'
-                  ? 'Awaiting Admin'
-                  : ticket.status === 'REPLIED'
-                    ? 'Admin Replied'
-                    : 'Resolved'}
+            {ticket?.status === 'RESOLVED' && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-extrabold text-[var(--ct-bull)]">
+                <CheckCircle2 className="h-3 w-3" />
+                Resolved
               </span>
             )}
             <button
@@ -236,7 +219,7 @@ function SupportContent() {
         {/* Auth Gate or Chat Thread */}
         {loading ? (
           <div className="flex flex-1 items-center justify-center p-8 text-xs text-[var(--ct-text-muted)]">
-            Connecting to {BRAND_CONFIG.companyName} Admin Support Desk...
+            Connecting to {BRAND_CONFIG.companyName} Support Desk...
           </div>
         ) : authRequired ? (
           <div className="flex flex-1 flex-col items-center justify-center space-y-4 p-8 text-center">
@@ -245,10 +228,10 @@ function SupportContent() {
             </div>
             <div className="space-y-1">
               <h1 className="text-lg font-extrabold text-[var(--ct-text)]">
-                Sign In to Message Admin Support
+                Sign In to Contact Support
               </h1>
               <p className="mx-auto max-w-sm text-xs leading-relaxed text-[var(--ct-text-muted)]">
-                All support chats go directly to a verified {BRAND_CONFIG.companyName} Administrator linked to your account, deposits, P2P orders, and KYC status.
+                All support messages connect to the {BRAND_CONFIG.companyName} Support Desk linked with your account, deposits, P2P orders, and KYC status.
               </p>
             </div>
             <Link
@@ -270,25 +253,25 @@ function SupportContent() {
 
               <div>
                 <h1 className="text-xl font-extrabold text-[var(--ct-text)]">
-                  {BRAND_CONFIG.companyName} Support Desk
+                  {BRAND_CONFIG.companyName} Support
                 </h1>
                 <p className="text-xs text-[var(--ct-text-dim)]">
-                  Direct 1-on-1 conversation with a platform Administrator • Messages appear live in both portals.
+                  Account, deposit, P2P &amp; KYC assistance
                 </p>
               </div>
 
               {/* Topic Selector Starter */}
               <div className="flex items-start gap-3">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--ct-border)] bg-[var(--ct-card)] font-mono text-[11px] font-extrabold text-[var(--ct-text)]">
-                  ADM
+                  NX
                 </div>
                 <div className="flex-1 space-y-3">
                   <div>
                     <div className="text-[11px] font-semibold text-[var(--ct-text-dim)]">
-                      {BRAND_CONFIG.companyName} Admin Desk
+                      {BRAND_CONFIG.companyName} Support Agent
                     </div>
                     <p className="mt-1 text-sm leading-relaxed text-[var(--ct-text)]">
-                      Select a category below or write your message directly to our Administrator. Include your Order ID, UTR reference, or screenshot if applicable.
+                      Select a category below or write your message directly to our support team. Include your Order ID, UTR reference, or screenshot if applicable.
                     </p>
                   </div>
 
@@ -311,21 +294,21 @@ function SupportContent() {
                       disabled={sending}
                       onClick={() =>
                         sendMessageToAdmin({
-                          topic: 'Priority Admin Review',
+                          topic: 'Live Support Agent',
                           message:
-                            'Hello Admin, I need direct assistance with my account or transaction.',
+                            'Hello Support, I need assistance with my account or transaction.',
                         })
                       }
                       className="flex w-full items-center gap-2 border-t border-[var(--ct-border)] bg-[var(--ct-card)]/70 px-4 py-3 text-left text-xs font-bold text-[var(--ct-text)] transition hover:bg-[var(--ct-card)]"
                     >
                       <Headphones className="h-4 w-4 text-[#F0B90B]" />
-                      <span>Ping Admin for Live Review</span>
+                      <span>Talk to a Support Agent</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* Persisted User <-> Admin Conversation Messages */}
+              {/* Persisted Conversation Messages */}
               {messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -335,7 +318,7 @@ function SupportContent() {
                 >
                   {msg.sender === 'admin' && (
                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 font-mono text-[10px] font-extrabold text-[var(--ct-bull)]">
-                      ADM
+                      NX
                     </div>
                   )}
                   <div
@@ -350,7 +333,7 @@ function SupportContent() {
                         {msg.sender === 'admin' && (
                           <ShieldCheck className="h-3 w-3 text-[var(--ct-bull)]" />
                         )}
-                        {msg.sender === 'admin' ? msg.senderName : 'You'}
+                        {msg.sender === 'admin' ? 'Support Agent' : 'You'}
                       </span>
                       <span className="font-mono">
                         {new Date(msg.timestamp).toLocaleTimeString([], {
@@ -377,12 +360,6 @@ function SupportContent() {
                   </div>
                 </div>
               ))}
-
-              {ticket && ticket.status === 'OPEN' && messages.length > 0 && (
-                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-center text-[11px] font-semibold text-amber-500">
-                  Delivered to {BRAND_CONFIG.companyName} Admin Inbox • Waiting for Admin response (updates live)
-                </div>
-              )}
 
               <div ref={bottomRef} />
             </div>
@@ -442,7 +419,7 @@ function SupportContent() {
                     type="text"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
-                    placeholder={`Write to ${BRAND_CONFIG.companyName} Support Admin...`}
+                    placeholder={`Message ${BRAND_CONFIG.companyName} Support...`}
                     className="w-full bg-transparent text-xs text-[var(--ct-text)] placeholder-[var(--ct-text-dim)] outline-none"
                   />
                   <button
@@ -458,7 +435,7 @@ function SupportContent() {
                 <button
                   type="submit"
                   disabled={sending || (!inputText.trim() && !attachmentName)}
-                  aria-label="Send message to Admin"
+                  aria-label="Send message"
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FCD535] text-[#181A20] shadow-sm transition hover:bg-[#F0B90B] disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" />

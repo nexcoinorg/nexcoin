@@ -253,10 +253,17 @@ export async function updateAdminP2PMerchant(params: {
   bankName?: string;
   accountNumber?: string;
   ifscCode?: string;
+  side?: 'BUY' | 'SELL';
+  assetSymbol?: string;
+  unitLabel?: string;
   priceInr?: number;
   minLimitInr?: number;
   maxLimitInr?: number;
   availableUnits?: number;
+  paymentMethods?: P2PPaymentMethod[];
+  releaseMinutes?: number;
+  isTopPick?: boolean;
+  isFastRelease?: boolean;
   delete?: boolean;
 }): Promise<P2POffer[]> {
   const list = await listP2PMerchants(true);
@@ -277,19 +284,37 @@ export async function updateAdminP2PMerchant(params: {
 
   const cur = { ...list[idx] };
   if (typeof params.isActive === 'boolean') cur.isActive = params.isActive;
-  if (params.upiId?.trim()) cur.upiId = params.upiId.trim();
+  if (params.upiId?.trim()) {
+    if (!params.upiId.includes('@')) {
+      throw new Error('Enter a valid UPI ID (e.g. name@okaxis).');
+    }
+    cur.upiId = params.upiId.trim();
+  }
   if (params.merchantName?.trim()) cur.merchantName = params.merchantName.trim();
   if (params.fullName?.trim()) cur.fullName = params.fullName.trim();
   if (typeof params.phone === 'string') cur.phone = params.phone.trim();
   if (typeof params.bankName === 'string') cur.bankName = params.bankName.trim();
   if (typeof params.accountNumber === 'string') cur.accountNumber = params.accountNumber.trim();
   if (typeof params.ifscCode === 'string') cur.ifscCode = params.ifscCode.trim().toUpperCase();
+  if (params.side === 'BUY' || params.side === 'SELL') cur.side = params.side;
+  if (params.assetSymbol?.trim()) {
+    cur.assetSymbol = params.assetSymbol.trim().toUpperCase();
+    cur.unitLabel = params.unitLabel?.trim().toUpperCase() || cur.assetSymbol;
+  }
   if (params.priceInr && params.priceInr > 0) cur.priceInr = Number(params.priceInr);
   if (params.minLimitInr && params.minLimitInr > 0) cur.minLimitInr = Number(params.minLimitInr);
   if (params.maxLimitInr && params.maxLimitInr > 0) cur.maxLimitInr = Number(params.maxLimitInr);
   if (params.availableUnits != null && params.availableUnits >= 0) {
     cur.availableUnits = Number(params.availableUnits);
   }
+  if (Array.isArray(params.paymentMethods) && params.paymentMethods.length > 0) {
+    cur.paymentMethods = params.paymentMethods;
+  }
+  if (params.releaseMinutes && params.releaseMinutes >= 1) {
+    cur.releaseMinutes = Number(params.releaseMinutes);
+  }
+  if (typeof params.isTopPick === 'boolean') cur.isTopPick = params.isTopPick;
+  if (typeof params.isFastRelease === 'boolean') cur.isFastRelease = params.isFastRelease;
 
   list[idx] = cur;
   state.p2pMerchants = list;
@@ -306,10 +331,17 @@ export async function updateAdminP2PMerchant(params: {
         bank_name: cur.bankName,
         account_number: cur.accountNumber,
         ifsc_code: cur.ifscCode,
+        side: cur.side,
+        asset_symbol: cur.assetSymbol,
+        unit_label: cur.unitLabel,
         price_inr: cur.priceInr,
         min_limit_inr: cur.minLimitInr,
         max_limit_inr: cur.maxLimitInr,
         available_units: cur.availableUnits,
+        payment_methods: cur.paymentMethods,
+        release_minutes: cur.releaseMinutes,
+        is_top_pick: cur.isTopPick,
+        is_fast_release: cur.isFastRelease,
         is_active: cur.isActive,
         updated_at: new Date().toISOString(),
       })
@@ -455,13 +487,7 @@ export async function createUserP2POrder(params: {
       {
         id: crypto.randomUUID(),
         sender: 'system',
-        text: `Escrow order #${orderNumber} opened for ${amount.toLocaleString('en-US')} USDT (${quantityUnits} ${offer.unitLabel}) via ${params.paymentMethod} with verified P2P merchant ${offer.fullName} (${offer.merchantName}). Tap "Request ${params.paymentMethod} details" or ask in chat anytime for payment details.`,
-        timestamp: now.toISOString(),
-      },
-      {
-        id: crypto.randomUUID(),
-        sender: 'merchant',
-        text: `Hi! I'm online to handle your ${params.paymentMethod} transfer. Ask me or tap "Request ${params.paymentMethod} details" to get my registered UPI / bank payment details.`,
+        text: `Escrow order #${orderNumber} opened for ${amount.toLocaleString('en-US')} USDT (${quantityUnits} ${offer.unitLabel}) via ${params.paymentMethod} with ${offer.merchantName}. Tap "Request ${params.paymentMethod} details" or message in chat to receive payment details.`,
         timestamp: now.toISOString(),
       },
     ],
@@ -548,37 +574,6 @@ export async function updateUserP2POrder(params: {
       text,
       timestamp: now,
     });
-
-    const lower = text.toLowerCase();
-    const askingForPayment =
-      lower.includes('detail') ||
-      lower.includes('upi') ||
-      lower.includes('pay') ||
-      lower.includes('id') ||
-      lower.includes('gpay') ||
-      lower.includes('google') ||
-      lower.includes('phonepe') ||
-      lower.includes('paytm') ||
-      lower.includes('bank') ||
-      lower.includes('imps') ||
-      lower.includes('account') ||
-      lower.includes('send') ||
-      lower.includes('qr');
-
-    if (askingForPayment) {
-      const bankLine =
-        order.beneficiaryAccountNumber && order.beneficiaryIfsc
-          ? ` | Bank: ${order.beneficiaryBankName || 'Bank'} • A/C ${order.beneficiaryAccountNumber} • IFSC ${order.beneficiaryIfsc}`
-          : '';
-      const phoneLine = order.beneficiaryPhone ? ` | Mobile: ${order.beneficiaryPhone}` : '';
-
-      order.chatMessages.push({
-        id: crypto.randomUUID(),
-        sender: 'merchant',
-        text: `Registered Payment Details for ${order.beneficiaryName || order.merchantName}: UPI ID -> ${order.beneficiaryUpi}${phoneLine}${bankLine}. Complete transfer for ${order.fiatAmountInr.toLocaleString('en-US')} USDT (Order #${order.orderNumber}), then enter Reference Number and upload screenshot proof.`,
-        timestamp: now,
-      });
-    }
   } else if (params.action === 'submit_proof') {
     if (order.status === 'CANCELLED') {
       throw new Error('Cancelled orders cannot accept payment proof.');
@@ -700,6 +695,121 @@ export async function updateUserP2POrder(params: {
   }
 
   return order;
+}
+
+export async function adminSendP2PChatMessage(params: {
+  userId: string;
+  orderId: string;
+  message: string;
+}): Promise<P2POrderRecord> {
+  const cleanMsg = params.message.trim().slice(0, 2000);
+  if (!cleanMsg) {
+    throw new Error('Reply message cannot be empty.');
+  }
+
+  const list = await listUserP2POrders(params.userId);
+  const idx = list.findIndex((o) => o.id === params.orderId);
+  if (idx < 0) {
+    throw new Error('P2P order not found.');
+  }
+
+  const now = new Date().toISOString();
+  const order = { ...list[idx], chatMessages: [...list[idx].chatMessages] };
+
+  order.chatMessages.push({
+    id: crypto.randomUUID(),
+    sender: 'merchant',
+    text: cleanMsg,
+    timestamp: now,
+  });
+
+  const upiMatch = cleanMsg.match(/([a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,})/i);
+  if (upiMatch?.[1]) {
+    order.beneficiaryUpi = upiMatch[1].trim();
+  }
+
+  order.updatedAt = now;
+  list[idx] = order;
+  getPostKycState().p2pOrders.set(params.userId, list);
+
+  if (isSupabaseServerConfigured()) {
+    const supabase = createServerSupabaseAdminClient();
+    await supabase
+      ?.from('p2p_orders')
+      .update({
+        beneficiary_upi: order.beneficiaryUpi,
+        chat_messages: order.chatMessages,
+        updated_at: order.updatedAt,
+      })
+      .eq('id', order.id)
+      .eq('user_id', params.userId);
+  }
+
+  return order;
+}
+
+export async function deleteAdminP2POrder(params: {
+  userId: string;
+  orderId: string;
+  proofOnly?: boolean;
+}): Promise<void> {
+  if (!params.orderId) {
+    throw new Error('P2P Order ID is required.');
+  }
+  const state = getPostKycState();
+
+  if (params.proofOnly) {
+    const userOrders = state.p2pOrders.get(params.userId);
+    if (userOrders) {
+      state.p2pOrders.set(
+        params.userId,
+        userOrders.map((o) =>
+          o.id === params.orderId
+            ? {
+                ...o,
+                paymentProofData: null,
+                paymentProofName: null,
+                paymentProofSha256: null,
+                updatedAt: new Date().toISOString(),
+              }
+            : o
+        )
+      );
+    }
+    if (isSupabaseServerConfigured()) {
+      const supabase = createServerSupabaseAdminClient();
+      await supabase
+        ?.from('p2p_orders')
+        .update({
+          payment_proof_data: null,
+          payment_proof_name: null,
+          payment_proof_sha256: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', params.orderId);
+    }
+    return;
+  }
+
+  if (params.userId) {
+    const prev = state.p2pOrders.get(params.userId) || [];
+    state.p2pOrders.set(
+      params.userId,
+      prev.filter((o) => o.id !== params.orderId)
+    );
+  } else {
+    for (const [uid, list] of state.p2pOrders.entries()) {
+      state.p2pOrders.set(
+        uid,
+        list.filter((o) => o.id !== params.orderId)
+      );
+    }
+  }
+
+  if (isSupabaseServerConfigured()) {
+    const supabase = createServerSupabaseAdminClient();
+    await supabase?.from('p2p_orders').delete().eq('id', params.orderId);
+  }
 }
 
 export async function listUserEarnSubscriptions(

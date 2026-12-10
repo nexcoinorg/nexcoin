@@ -23,9 +23,9 @@ export async function POST(request: Request) {
     const utr = String(body.utrReference || '').trim();
     const assetSymbol = String(body.assetSymbol || 'USDT').trim().toUpperCase();
 
-    if (!Number.isFinite(amountInr) || amountInr < 10 || amountInr > 100000) {
+    if (!Number.isFinite(amountInr) || amountInr < 200 || amountInr > 100000) {
       return NextResponse.json(
-        { error: 'Deposit amount must be between 10 USDT and 100,000 USDT.' },
+        { error: 'Minimum deposit is 200 USDT (range: 200 – 100,000 USDT).' },
         { status: 400 }
       );
     }

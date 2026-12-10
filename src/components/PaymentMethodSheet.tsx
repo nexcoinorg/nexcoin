@@ -104,7 +104,7 @@ export function PaymentMethodSheet({ open, onClose }: PaymentMethodSheetProps) {
             type="button"
             onClick={() => {
               onClose();
-              openCheckout({ purpose: 'deposit', amountInr: 100 });
+              openCheckout({ purpose: 'deposit', amountInr: 200 });
             }}
             className="flex w-full items-center gap-3.5 py-4 text-left transition hover:opacity-85"
           >

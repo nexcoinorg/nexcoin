@@ -548,30 +548,30 @@ export function RealFaceLiveness({
       )}
 
       {result ? (
-        <div className="space-y-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-4">
-          <div className="flex items-center justify-between">
+        <div className="space-y-3 overflow-hidden rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-3.5 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--ct-bull)]">
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>Human Face Liveness Verified</span>
             </div>
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--ct-border)] bg-[var(--ct-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ct-text)]"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--ct-border)] bg-[var(--ct-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ct-text)]"
             >
               <RotateCcw className="h-3 w-3" />
               Retake
             </button>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={result.selfiePreviewUrl}
               alt="Verified live biometric selfie"
-              className="h-20 w-20 rounded-full border-2 border-[#0ECB81] object-cover"
+              className="h-20 w-20 shrink-0 rounded-full border-2 border-[#0ECB81] object-cover"
             />
-            <div className="flex-1 space-y-1 text-xs">
+            <div className="w-full min-w-0 flex-1 space-y-1 text-xs">
               <div className="flex justify-between">
                 <span className="text-[var(--ct-text-dim)]">Liveness Score</span>
                 <span className="font-mono font-bold text-[var(--ct-bull)]">
@@ -597,7 +597,7 @@ export function RealFaceLiveness({
         </div>
       ) : cameraOpen ? (
         <div className="space-y-3 rounded-2xl border border-[var(--ct-border-strong)] bg-[#0b0e11] p-4 text-center">
-          <div className="relative mx-auto h-60 w-60 overflow-hidden rounded-full border-4 border-[#FCD535] shadow-lg">
+          <div className="relative mx-auto h-48 w-48 overflow-hidden rounded-full border-4 border-[#FCD535] shadow-lg sm:h-60 sm:w-60">
             <video
               ref={videoRef}
               autoPlay
@@ -614,7 +614,7 @@ export function RealFaceLiveness({
 
           <div className="space-y-1.5">
             <div className="text-xs font-bold text-white">{promptText}</div>
-            <div className="mx-auto h-2 w-60 overflow-hidden rounded-full bg-slate-800">
+            <div className="mx-auto h-2 w-full max-w-[240px] overflow-hidden rounded-full bg-slate-800">
               <div
                 className={`h-full transition-all duration-200 ${
                   stage === 'motion' ? 'bg-[#0ECB81]' : 'bg-[#FCD535]'

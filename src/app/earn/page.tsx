@@ -149,7 +149,7 @@ export default function EarnPage() {
           </div>
           <button
             type="button"
-            onClick={() => openCheckout({ purpose: 'deposit', amountInr: 100 })}
+            onClick={() => openCheckout({ purpose: 'deposit', amountInr: 200 })}
             className="ml-1 inline-flex items-center gap-1 rounded-xl bg-[#FCD535] px-3 py-2 font-bold text-[#181A20]"
           >
             <Wallet className="h-3.5 w-3.5" />

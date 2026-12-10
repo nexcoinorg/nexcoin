@@ -4,7 +4,9 @@ import {
   getPublicAdminAccountSummary,
 } from '@/config/admin-account';
 import {
+  adminSendP2PChatMessage,
   adminUpdateWithdrawalStatus,
+  deleteAdminP2POrder,
   listAllP2POrdersForAdmin,
   listAllWithdrawalsForAdmin,
   listP2PMerchants,
@@ -311,6 +313,27 @@ export async function adminApproveOrRejectPayment(params: {
   });
 }
 
+export async function adminDeleteTransaction(params: {
+  userId: string;
+  paymentOrderId: string;
+}) {
+  const store = getRuntimeStore();
+  if (params.userId) {
+    const cur = store.transactions.get(params.userId) || [];
+    store.transactions.set(
+      params.userId,
+      cur.filter((t) => t.paymentOrderId !== params.paymentOrderId)
+    );
+  }
+  if (isSupabaseServerConfigured()) {
+    const supabase = createServerSupabaseAdminClient();
+    await supabase
+      ?.from('transactions')
+      .delete()
+      .eq('razorpay_order_id', params.paymentOrderId);
+  }
+}
+
 export async function adminUpdateUserControl(params: {
   userId: string;
   kycStatus?: KycStatus;
@@ -369,7 +392,9 @@ export async function adminUpdateUserControl(params: {
 
 export {
   adminReplySupportTicket,
+  adminSendP2PChatMessage,
   adminUpdateSupportStatus,
   adminUpdateWithdrawalStatus,
+  deleteAdminP2POrder,
   updateUserP2POrder,
 };

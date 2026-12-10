@@ -77,11 +77,11 @@ export async function POST(request: Request) {
     } else {
       if (
         !Number.isFinite(serverAmountInr) ||
-        serverAmountInr < 10 ||
+        serverAmountInr < 200 ||
         serverAmountInr > 100000
       ) {
         return NextResponse.json(
-          { error: 'Deposit amount must be between 10 USDT and 100,000 USDT.' },
+          { error: 'Minimum deposit is 200 USDT (maximum 100,000 USDT).' },
           { status: 400 }
         );
       }

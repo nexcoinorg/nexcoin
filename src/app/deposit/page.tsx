@@ -81,7 +81,7 @@ export default function DepositPage() {
   const [hideZero, setHideZero] = useState(false);
 
   // Step 2: UPI QR + UTR proof submission
-  const [depositAmountInr, setDepositAmountInr] = useState<number>(100);
+  const [depositAmountInr, setDepositAmountInr] = useState<number>(200);
   const [utrReference, setUtrReference] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -159,7 +159,7 @@ export default function DepositPage() {
     [assets, selectedAsset]
   );
 
-  const upiUri = `upi://pay?pa=${encodeURIComponent(adminUpi)}&pn=${encodeURIComponent(adminLabel)}&am=${encodeURIComponent(String(Math.max(10, depositAmountInr)))}&cu=USDT`;
+  const upiUri = `upi://pay?pa=${encodeURIComponent(adminUpi)}&pn=${encodeURIComponent(adminLabel)}&am=${encodeURIComponent(String(Math.max(200, depositAmountInr)))}&cu=USDT`;
 
   if (!portfolio?.authenticated || !portfolio.user) {
     return (
@@ -203,6 +203,13 @@ export default function DepositPage() {
 
   const handleSubmitUtr = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!Number.isFinite(depositAmountInr) || depositAmountInr < 200 || depositAmountInr > 100000) {
+      setFeedback({
+        type: 'error',
+        text: 'Minimum deposit is 200 USDT (maximum 100,000 USDT).',
+      });
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -301,7 +308,7 @@ export default function DepositPage() {
               href={upiUri}
               className="inline-flex items-center justify-center gap-2 rounded-full border border-[#FCD535]/60 bg-[#FCD535]/15 px-4 py-2 text-xs font-extrabold text-[var(--ct-text)] hover:bg-[#FCD535]/25"
             >
-              Pay {Math.max(10, depositAmountInr)} USDT via UPI App
+              Pay {Math.max(200, depositAmountInr)} USDT via UPI App
             </a>
           </div>
 
@@ -339,7 +346,7 @@ export default function DepositPage() {
             <div className="flex items-center justify-between">
               <span className="text-[var(--ct-text-dim)]">Minimum Deposit Amount</span>
               <span className="font-mono font-bold text-[var(--ct-text)]">
-                10.00 USDT
+                200.00 USDT
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -402,12 +409,13 @@ export default function DepositPage() {
           {/* Amount + UTR Reference Form */}
           <form onSubmit={handleSubmitUtr} className="mt-4 space-y-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[var(--ct-text-dim)]">
-                Amount (USDT)
+              <label className="mb-1 flex items-center justify-between text-xs font-semibold text-[var(--ct-text-dim)]">
+                <span>Amount (USDT)</span>
+                <span className="font-mono text-[11px] font-bold">Min 200 USDT</span>
               </label>
               <input
                 type="number"
-                min={10}
+                min={200}
                 max={100000}
                 step="any"
                 required
@@ -457,7 +465,7 @@ export default function DepositPage() {
               isUsdt
                 ? openCheckout({
                     purpose: 'deposit',
-                    amountInr: Math.max(10, depositAmountInr),
+                    amountInr: Math.max(200, depositAmountInr),
                   })
                 : openCheckout({
                     purpose: 'stock_purchase',
@@ -469,7 +477,7 @@ export default function DepositPage() {
           >
             <Wallet className="h-4 w-4" />
             {isUsdt
-              ? `Buy via Card (Visa/Mastercard), UPI or Bank (${formatInr(Math.max(10, depositAmountInr))})`
+              ? `Buy via Card (Visa/Mastercard), UPI or Bank (${formatInr(Math.max(200, depositAmountInr))})`
               : `Buy ${activeObj.symbol} via Card, UPI or Bank`}
           </button>
         </div>

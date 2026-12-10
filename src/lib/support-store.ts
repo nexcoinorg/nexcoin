@@ -266,7 +266,7 @@ export async function adminReplySupportTicket(params: {
   const replyMsg: SupportChatMessage = {
     id: `adm_${crypto.randomBytes(6).toString('hex')}`,
     sender: 'admin',
-    senderName: 'NexCoin Support Admin',
+    senderName: 'NexCoin Support',
     text: cleanText,
     timestamp: nowIso,
   };
