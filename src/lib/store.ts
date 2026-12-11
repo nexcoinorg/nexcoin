@@ -1515,7 +1515,11 @@ export async function creditVerifiedP2PSettlement(params: {
   const listed = !isCashToken ? marketFeed.getStockBySymbol(symbol) : undefined;
   const qty = listed ? roundQty(Math.max(0.0001, Number(params.quantityUnits || 0))) : 0;
 
-  let walletDeltaInr = round2(params.fiatAmountInr);
+  const computedCashUnits =
+    params.quantityUnits > 0
+      ? params.quantityUnits
+      : params.fiatAmountInr / Math.max(0.01, params.unitPriceInr || 1);
+  let walletDeltaInr = round2(isCashToken ? computedCashUnits : params.fiatAmountInr);
   let holdingRes: ReturnType<typeof applyEquityCreditToRuntime> | null = null;
 
   if (listed && qty > 0) {

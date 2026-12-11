@@ -66,6 +66,12 @@ export async function POST(request: Request) {
           ? (body.paymentMethods as P2PPaymentMethod[])
           : ['UPI', 'Google Pay', 'PhonePe', 'Paytm'],
         releaseMinutes: Number(body.releaseMinutes || 15),
+        ordersCount:
+          body.ordersCount != null ? Number(body.ordersCount) : undefined,
+        completionRatePct:
+          body.completionRatePct != null
+            ? Number(body.completionRatePct)
+            : undefined,
         isTopPick: Boolean(body.isTopPick),
         isFastRelease: body.isFastRelease !== false,
       });
@@ -100,6 +106,12 @@ export async function POST(request: Request) {
           : undefined,
         releaseMinutes:
           body.releaseMinutes != null ? Number(body.releaseMinutes) : undefined,
+        ordersCount:
+          body.ordersCount != null ? Number(body.ordersCount) : undefined,
+        completionRatePct:
+          body.completionRatePct != null
+            ? Number(body.completionRatePct)
+            : undefined,
         isTopPick:
           typeof body.isTopPick === 'boolean' ? body.isTopPick : undefined,
         isFastRelease:

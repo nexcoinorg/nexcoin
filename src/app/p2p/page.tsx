@@ -32,7 +32,7 @@ import {
 import { useMarket } from '@/components/MarketProvider';
 import { PaymentPlatformLogo } from '@/components/PaymentPlatformLogo';
 import { QrCodeSvg } from '@/components/QrCodeSvg';
-import { formatInr } from '@/lib/format';
+import { formatFiatInr } from '@/lib/format';
 import { computeClientSha256Hex } from '@/lib/sha256-client';
 import type {
   P2POffer,
@@ -195,6 +195,7 @@ function P2PContent() {
     }
     setErrorMsg(null);
     setSelectedOffer(offer);
+    setOrderTab('fiat');
     setOrderAmountInput(String(offer.minLimitInr));
     setSelectedPayMethod(offer.paymentMethods[0] || 'UPI');
     setPayDropdownOpen(true);
@@ -207,6 +208,12 @@ function P2PContent() {
       return;
     }
 
+    const rawAmount = Number(orderAmountInput || 0);
+    const computedFiatInr =
+      orderTab === 'crypto'
+        ? Math.round(rawAmount * selectedOffer.priceInr * 100) / 100
+        : rawAmount;
+
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -216,7 +223,7 @@ function P2PContent() {
         body: JSON.stringify({
           action: 'create',
           offerId: selectedOffer.id,
-          fiatAmountInr: Number(orderAmountInput),
+          fiatAmountInr: computedFiatInr,
           paymentMethod: selectedPayMethod,
         }),
       });
@@ -451,22 +458,22 @@ function P2PContent() {
                   {activeOrder.unitLabel} ({activeOrder.assetSymbol})
                 </div>
 
-                <div
-                  className={`mt-3 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${isVerifying
-                    ? 'border-amber-500/40 bg-amber-500/10 text-[var(--ct-text)]'
-                    : isCompleted
-                      ? 'border-emerald-500/30 bg-emerald-500/10 text-[var(--ct-bull)]'
+                {(activeOrder.status === 'CANCELLED' ||
+                  activeOrder.status === 'DISPUTED' ||
+                  isVerifying) && (
+                  <div
+                    className={`mt-3 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${isVerifying
+                      ? 'border-amber-500/40 bg-amber-500/10 text-[var(--ct-text)]'
                       : 'border-[var(--ct-border)] bg-[var(--ct-card)] text-[var(--ct-text-muted)]'
-                    }`}
-                >
-                  {activeOrder.status === 'CANCELLED'
-                    ? 'You cancelled this order.'
-                    : activeOrder.status === 'DISPUTED'
-                      ? 'Support ticket raised for NexCoin Compliance review.'
-                      : isVerifying
-                        ? `Verifying... Payment proof (${activeOrder.paymentProofName || 'screenshot'}${activeOrder.utrReference ? ` • UTR ${activeOrder.utrReference}` : ''}) received. Waiting for Admin verification — your payment will complete right after Admin verifies your proof.`
-                        : `Completed! Admin verified your proof and credited ${activeOrder.quantityUnits} ${activeOrder.unitLabel} (${formatInr(activeOrder.fiatAmountInr)}) to your account.`}
-                </div>
+                      }`}
+                  >
+                    {activeOrder.status === 'CANCELLED'
+                      ? 'You cancelled this order.'
+                      : activeOrder.status === 'DISPUTED'
+                        ? 'Support ticket raised for NexCoin Compliance review.'
+                        : `Verifying... Payment proof (${activeOrder.paymentProofName || 'screenshot'}${activeOrder.utrReference ? ` • UTR ${activeOrder.utrReference}` : ''}) received. Waiting for Admin verification — your payment will complete right after Admin verifies your proof.`}
+                  </div>
+                )}
 
                 {activeOrder.paymentProofData && (
                   <div className="mt-3 flex items-center gap-3 rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] p-2.5">
@@ -504,13 +511,13 @@ function P2PContent() {
                 <div className="flex justify-between">
                   <span className="text-[var(--ct-text-dim)]">Amount</span>
                   <span className="font-mono font-bold text-[var(--ct-text)]">
-                    {formatInr(activeOrder.fiatAmountInr)}
+                    {formatFiatInr(activeOrder.fiatAmountInr)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[var(--ct-text-dim)]">Price</span>
                   <span className="font-mono font-bold text-[var(--ct-text)]">
-                    {formatInr(activeOrder.unitPriceInr)}
+                    {formatFiatInr(activeOrder.unitPriceInr)}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -521,7 +528,7 @@ function P2PContent() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[var(--ct-text-dim)]">Transaction Fees</span>
-                  <span className="font-mono text-[var(--ct-text-muted)]">0.00 USDT (0%)</span>
+                  <span className="font-mono text-[var(--ct-text-muted)]">₹0.00 (0%)</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--ct-text-dim)]">Order No.</span>
@@ -822,7 +829,7 @@ function P2PContent() {
               <div className="flex justify-between">
                 <span className="text-[var(--ct-text-dim)]">Fiat Amount</span>
                 <span className="font-mono text-base font-extrabold text-[var(--ct-text)]">
-                  {formatInr(activeOrder.fiatAmountInr)}
+                  {formatFiatInr(activeOrder.fiatAmountInr)}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -1067,9 +1074,17 @@ function P2PContent() {
   // =========================================================================
   if (selectedOffer) {
     const amountNum = Number(orderAmountInput || 0);
+    const fiatInr =
+      amountNum > 0
+        ? orderTab === 'crypto'
+          ? Math.round(amountNum * selectedOffer.priceInr * 100) / 100
+          : Math.round(amountNum * 100) / 100
+        : 0;
     const estReceive =
       amountNum > 0
-        ? Math.round((amountNum / selectedOffer.priceInr) * 10000) / 10000
+        ? orderTab === 'crypto'
+          ? Math.round(amountNum * 10000) / 10000
+          : Math.round((amountNum / selectedOffer.priceInr) * 10000) / 10000
         : 0;
     const isBuy = selectedOffer.side === 'BUY';
 
@@ -1093,7 +1108,7 @@ function P2PContent() {
                   <div className="text-[11px] text-[var(--ct-text-dim)]">
                     Price{' '}
                     <span className="font-mono font-bold text-[#D97706] dark:text-[#FCD535]">
-                      {formatInr(selectedOffer.priceInr)}
+                      {formatFiatInr(selectedOffer.priceInr)}
                     </span>
                   </div>
                 </div>
@@ -1110,23 +1125,43 @@ function P2PContent() {
               <div className="flex items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => setOrderTab('fiat')}
+                  onClick={() => {
+                    if (orderTab !== 'fiat') {
+                      const cur = Number(orderAmountInput || 0);
+                      setOrderTab('fiat');
+                      if (cur > 0) {
+                        setOrderAmountInput(
+                          String(Math.round(cur * selectedOffer.priceInr * 100) / 100)
+                        );
+                      }
+                    }
+                  }}
                   className={`pb-1.5 font-extrabold ${orderTab === 'fiat'
                     ? 'border-b-2 border-[var(--ct-text)] text-[var(--ct-text)]'
                     : 'text-[var(--ct-text-dim)]'
                     }`}
                 >
-                  With USDT
+                  By INR
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOrderTab('crypto')}
+                  onClick={() => {
+                    if (orderTab !== 'crypto') {
+                      const cur = Number(orderAmountInput || 0);
+                      setOrderTab('crypto');
+                      if (cur > 0) {
+                        setOrderAmountInput(
+                          String(Math.round((cur / selectedOffer.priceInr) * 10000) / 10000)
+                        );
+                      }
+                    }
+                  }}
                   className={`pb-1.5 font-extrabold ${orderTab === 'crypto'
                     ? 'border-b-2 border-[var(--ct-text)] text-[var(--ct-text)]'
                     : 'text-[var(--ct-text-dim)]'
                     }`}
                 >
-                  By Units
+                  By {selectedOffer.unitLabel}
                 </button>
               </div>
               <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ct-text-dim)]">
@@ -1146,11 +1181,21 @@ function P2PContent() {
                   className="min-w-0 flex-1 bg-transparent font-mono text-3xl font-extrabold text-[var(--ct-text)] outline-none"
                 />
                 <div className="flex items-center gap-2 text-xs font-extrabold">
-                  <span className="text-[var(--ct-text)]">USDT</span>
+                  <span className="text-[var(--ct-text)]">
+                    {orderTab === 'fiat' ? 'INR' : selectedOffer.unitLabel}
+                  </span>
                   <button
                     type="button"
                     onClick={() =>
-                      setOrderAmountInput(String(selectedOffer.maxLimitInr))
+                      setOrderAmountInput(
+                        orderTab === 'fiat'
+                          ? String(selectedOffer.maxLimitInr)
+                          : String(
+                              Math.floor(
+                                (selectedOffer.maxLimitInr / selectedOffer.priceInr) * 10000
+                              ) / 10000
+                            )
+                      )
                     }
                     className="text-[#D97706] hover:underline dark:text-[#FCD535]"
                   >
@@ -1159,8 +1204,8 @@ function P2PContent() {
                 </div>
               </div>
               <div className="mt-2 text-[11px] text-[var(--ct-text-dim)]">
-                Limits: {formatInr(selectedOffer.minLimitInr)} -{' '}
-                {formatInr(selectedOffer.maxLimitInr)}
+                Limits: {formatFiatInr(selectedOffer.minLimitInr)} -{' '}
+                {formatFiatInr(selectedOffer.maxLimitInr)}
               </div>
               <div className="mt-3 flex items-center justify-between border-t border-[var(--ct-border)] pt-2.5 text-xs">
                 <span className="text-[var(--ct-text-dim)]">I will receive</span>
@@ -1258,7 +1303,7 @@ function P2PContent() {
           <div className="mt-6 flex items-center justify-between gap-4 border-t border-[var(--ct-border)] pt-4">
             <div>
               <div className="font-mono text-xl font-extrabold text-[var(--ct-text)]">
-                {amountNum > 0 ? formatInr(amountNum) : '0.00 USDT'}
+                {fiatInr > 0 ? formatFiatInr(fiatInr) : '₹0.00'}
               </div>
               <div className="text-[11px] text-[var(--ct-text-dim)]">
                 Total Payable
@@ -1266,7 +1311,7 @@ function P2PContent() {
             </div>
             <button
               type="button"
-              disabled={submitting || amountNum <= 0}
+              disabled={submitting || fiatInr <= 0}
               onClick={handleCreateOrder}
               className={`min-w-[140px] rounded-full py-3.5 text-sm font-extrabold transition disabled:opacity-45 ${isBuy
                 ? 'bg-[#FCD535] text-[#181A20] hover:bg-[#F0B90B]'
@@ -1361,7 +1406,7 @@ function P2PContent() {
                   </div>
                   <div className="text-right font-mono">
                     <div className="text-xs font-extrabold text-[var(--ct-text)]">
-                      {formatInr(ord.fiatAmountInr)}
+                      {formatFiatInr(ord.fiatAmountInr)}
                     </div>
                     <div
                       className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase ${ord.status === 'CANCELLED' || ord.status === 'DISPUTED'
@@ -1464,7 +1509,7 @@ function P2PContent() {
                   type="number"
                   value={minAmountFilter}
                   onChange={(e) => setMinAmountFilter(e.target.value)}
-                  placeholder="Amount USDT"
+                  placeholder="Amount INR"
                   className="w-24 rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-1.5 font-mono text-xs text-[var(--ct-text)] outline-none"
                 />
                 <select
@@ -1540,7 +1585,7 @@ function P2PContent() {
                     <div className="mt-3 flex items-end justify-between gap-3">
                       <div className="space-y-1">
                         <div className="font-mono text-2xl font-extrabold text-[var(--ct-text)]">
-                          {formatInr(offer.priceInr)}
+                          {formatFiatInr(offer.priceInr)}
                           <span className="ml-1.5 text-[11px] font-semibold text-[var(--ct-text-dim)]">
                             / {offer.unitLabel}
                           </span>
@@ -1548,8 +1593,8 @@ function P2PContent() {
                         <div className="text-[11px] text-[var(--ct-text-muted)]">
                           Limits{' '}
                           <span className="font-mono font-semibold text-[var(--ct-text)]">
-                            {offer.minLimitInr.toLocaleString('en-US')} -{' '}
-                            {offer.maxLimitInr.toLocaleString('en-US')} USDT
+                            {formatFiatInr(offer.minLimitInr)} -{' '}
+                            {formatFiatInr(offer.maxLimitInr)}
                           </span>
                         </div>
                         <div className="text-[11px] text-[var(--ct-text-muted)]">

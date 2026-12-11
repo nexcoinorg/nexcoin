@@ -90,6 +90,19 @@ export function formatInr(amount: number, decimals?: number): string {
   return formatUsdt(safe, d);
 }
 
+/**
+ * Format fiat INR amounts (used for P2P local payment pricing, limits, and receipts).
+ */
+export function formatFiatInr(amount: number, decimals = 2): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(safe);
+}
+
 export function formatNumberIn(num: number, decimals?: number): string {
   const safe = Number.isFinite(num) ? num : 0;
   const d = decimals ?? smartPriceDecimals(safe);

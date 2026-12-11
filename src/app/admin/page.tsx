@@ -22,7 +22,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { formatInr } from '@/lib/format';
+import { formatFiatInr, formatInr } from '@/lib/format';
 import type { AdminUserFullBundle } from '@/lib/admin-store';
 import type {
   AdminAccountSummary,
@@ -105,6 +105,8 @@ export default function AdminPanelPage() {
   const [mMinLimit, setMMinLimit] = useState('10');
   const [mMaxLimit, setMMaxLimit] = useState('50000');
   const [mAvailUnits, setMAvailUnits] = useState('100000');
+  const [mOrdersCount, setMOrdersCount] = useState('0');
+  const [mCompletionRate, setMCompletionRate] = useState('100');
   const [mMethods, setMMethods] = useState<P2PPaymentMethod[]>([
     'UPI',
     'Google Pay',
@@ -216,6 +218,8 @@ export default function AdminPanelPage() {
     setMMinLimit('10');
     setMMaxLimit('50000');
     setMAvailUnits('100000');
+    setMOrdersCount('0');
+    setMCompletionRate('100');
     setMMethods(['UPI', 'Google Pay', 'PhonePe', 'Paytm']);
     setMTopPick(true);
   };
@@ -235,6 +239,8 @@ export default function AdminPanelPage() {
     setMMinLimit(String(m.minLimitInr));
     setMMaxLimit(String(m.maxLimitInr));
     setMAvailUnits(String(m.availableUnits));
+    setMOrdersCount(String(m.ordersCount ?? 0));
+    setMCompletionRate(String(m.completionRatePct ?? 100));
     setMMethods(m.paymentMethods.length > 0 ? m.paymentMethods : ['UPI']);
     setMTopPick(m.isTopPick);
   };
@@ -259,6 +265,11 @@ export default function AdminPanelPage() {
         minLimitInr: Number(mMinLimit || 10),
         maxLimitInr: Number(mMaxLimit || 50000),
         availableUnits: Number(mAvailUnits || 100000),
+        ordersCount: Math.max(0, Math.floor(Number(mOrdersCount || 0))),
+        completionRatePct: Math.min(
+          100,
+          Math.max(0, Number(mCompletionRate === '' ? 100 : mCompletionRate))
+        ),
         paymentMethods: mMethods,
         isTopPick: mTopPick,
       },
@@ -722,7 +733,7 @@ export default function AdminPanelPage() {
                 step="any"
                 value={mPrice}
                 onChange={(e) => setMPrice(e.target.value)}
-                placeholder="Rate USDT"
+                placeholder="Rate INR (₹)"
                 className="rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-2 font-mono outline-none"
               />
             </div>
@@ -732,14 +743,14 @@ export default function AdminPanelPage() {
                 type="number"
                 value={mMinLimit}
                 onChange={(e) => setMMinLimit(e.target.value)}
-                placeholder="Min USDT"
+                placeholder="Min INR (₹)"
                 className="rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-2 font-mono outline-none"
               />
               <input
                 type="number"
                 value={mMaxLimit}
                 onChange={(e) => setMMaxLimit(e.target.value)}
-                placeholder="Max USDT"
+                placeholder="Max INR (₹)"
                 className="rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-2 font-mono outline-none"
               />
               <input
@@ -749,6 +760,38 @@ export default function AdminPanelPage() {
                 placeholder="Avail Units"
                 className="rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-2 font-mono outline-none"
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-[var(--ct-text-muted)]">
+                  Completed Orders Count
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={mOrdersCount}
+                  onChange={(e) => setMOrdersCount(e.target.value)}
+                  placeholder="Orders (e.g. 120)"
+                  className="w-full rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-2 font-mono outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-[var(--ct-text-muted)]">
+                  Completion Rate (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  value={mCompletionRate}
+                  onChange={(e) => setMCompletionRate(e.target.value)}
+                  placeholder="100"
+                  className="w-full rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-2.5 py-2 font-mono outline-none"
+                />
+              </div>
             </div>
 
             <div>
@@ -840,7 +883,9 @@ export default function AdminPanelPage() {
                       </div>
                     )}
                     <div className="text-[10px] text-[var(--ct-text-muted)]">
-                      Rate: {m.priceInr} USDT | Limits: {m.minLimitInr} – {m.maxLimitInr} USDT | Methods: {m.paymentMethods.join(', ')}
+                      Rate: {formatFiatInr(m.priceInr)}/{m.unitLabel} | Limits:{' '}
+                      {formatFiatInr(m.minLimitInr)} – {formatFiatInr(m.maxLimitInr)} | Orders:{' '}
+                      {m.ordersCount} ({m.completionRatePct}%) | Methods: {m.paymentMethods.join(', ')}
                     </div>
                   </div>
 
@@ -953,7 +998,7 @@ export default function AdminPanelPage() {
                         Merchant: {ord.merchantName} ({ord.beneficiaryUpi}) • Method: {ord.paymentMethod}
                       </div>
                       <div className="font-mono text-sm font-extrabold text-[var(--ct-bull)]">
-                        {formatInr(ord.fiatAmountInr)} ({ord.quantityUnits} {ord.unitLabel})
+                        {formatFiatInr(ord.fiatAmountInr)} ({ord.quantityUnits} {ord.unitLabel} @ {formatFiatInr(ord.unitPriceInr)})
                       </div>
                       {(ord.utrReference || ord.paymentProofName) && (
                         <div className="font-mono text-[11px] text-[var(--ct-text)]">
@@ -1076,7 +1121,7 @@ export default function AdminPanelPage() {
                                   : '';
                                 setP2pChatDrafts((prev) => ({
                                   ...prev,
-                                  [ord.id]: `Payment Details for Order #${ord.orderNumber}: UPI ID: ${ord.beneficiaryUpi} (${ord.beneficiaryName || ord.merchantName})${phoneTxt}${bankTxt}. Please transfer ${ord.fiatAmountInr} USDT and upload your UTR + screenshot.`,
+                                  [ord.id]: `Payment Details for Order #${ord.orderNumber}: UPI ID: ${ord.beneficiaryUpi} (${ord.beneficiaryName || ord.merchantName})${phoneTxt}${bankTxt}. Please transfer ₹${ord.fiatAmountInr.toLocaleString('en-IN')} INR and upload your UTR + screenshot.`,
                                 }));
                               }}
                               className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-[var(--ct-bull)] hover:bg-emerald-500/20"

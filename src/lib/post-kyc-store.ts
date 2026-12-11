@@ -165,6 +165,8 @@ export async function createAdminP2PMerchant(input: {
   availableUnits: number;
   paymentMethods: P2PPaymentMethod[];
   releaseMinutes?: number;
+  ordersCount?: number;
+  completionRatePct?: number;
   isTopPick?: boolean;
   isFastRelease?: boolean;
 }): Promise<P2POffer> {
@@ -177,6 +179,15 @@ export async function createAdminP2PMerchant(input: {
   if (!upiId.includes('@')) {
     throw new Error('Enter a valid UPI ID (e.g. name@okaxis or merchant@ybl).');
   }
+
+  const ordersCount = Number.isFinite(Number(input.ordersCount))
+    ? Math.max(0, Math.floor(Number(input.ordersCount)))
+    : 0;
+  const completionRateRaw = Number(input.completionRatePct);
+  const completionRatePct =
+    input.completionRatePct != null && Number.isFinite(completionRateRaw)
+      ? Math.min(100, Math.max(0, Math.round(completionRateRaw * 100) / 100))
+      : 100;
 
   const offer: P2POffer = {
     id: crypto.randomUUID(),
@@ -199,8 +210,8 @@ export async function createAdminP2PMerchant(input: {
         ? input.paymentMethods
         : ['UPI', 'Google Pay', 'PhonePe'],
     releaseMinutes: Math.max(5, Number(input.releaseMinutes || 15)),
-    ordersCount: 0,
-    completionRatePct: 100,
+    ordersCount,
+    completionRatePct,
     isTopPick: Boolean(input.isTopPick),
     isFastRelease: input.isFastRelease !== false,
     isActive: true,
@@ -262,6 +273,8 @@ export async function updateAdminP2PMerchant(params: {
   availableUnits?: number;
   paymentMethods?: P2PPaymentMethod[];
   releaseMinutes?: number;
+  ordersCount?: number;
+  completionRatePct?: number;
   isTopPick?: boolean;
   isFastRelease?: boolean;
   delete?: boolean;
@@ -313,6 +326,15 @@ export async function updateAdminP2PMerchant(params: {
   if (params.releaseMinutes && params.releaseMinutes >= 1) {
     cur.releaseMinutes = Number(params.releaseMinutes);
   }
+  if (params.ordersCount != null && Number.isFinite(Number(params.ordersCount))) {
+    cur.ordersCount = Math.max(0, Math.floor(Number(params.ordersCount)));
+  }
+  if (params.completionRatePct != null && Number.isFinite(Number(params.completionRatePct))) {
+    cur.completionRatePct = Math.min(
+      100,
+      Math.max(0, Math.round(Number(params.completionRatePct) * 100) / 100)
+    );
+  }
   if (typeof params.isTopPick === 'boolean') cur.isTopPick = params.isTopPick;
   if (typeof params.isFastRelease === 'boolean') cur.isFastRelease = params.isFastRelease;
 
@@ -340,6 +362,8 @@ export async function updateAdminP2PMerchant(params: {
         available_units: cur.availableUnits,
         payment_methods: cur.paymentMethods,
         release_minutes: cur.releaseMinutes,
+        orders_count: cur.ordersCount,
+        completion_rate_pct: cur.completionRatePct,
         is_top_pick: cur.isTopPick,
         is_fast_release: cur.isFastRelease,
         is_active: cur.isActive,
@@ -445,7 +469,7 @@ export async function createUserP2POrder(params: {
   const amount = Math.round(Number(params.fiatAmountInr) * 100) / 100;
   if (!Number.isFinite(amount) || amount < offer.minLimitInr || amount > offer.maxLimitInr) {
     throw new Error(
-      `Order amount must be between ${offer.minLimitInr.toLocaleString('en-US')} and ${offer.maxLimitInr.toLocaleString('en-US')} USDT.`
+      `Order amount must be between ₹${offer.minLimitInr.toLocaleString('en-IN')} and ₹${offer.maxLimitInr.toLocaleString('en-IN')} INR.`
     );
   }
 
@@ -487,7 +511,7 @@ export async function createUserP2POrder(params: {
       {
         id: crypto.randomUUID(),
         sender: 'system',
-        text: `Escrow order #${orderNumber} opened for ${amount.toLocaleString('en-US')} USDT (${quantityUnits} ${offer.unitLabel}) via ${params.paymentMethod} with ${offer.merchantName}. Tap "Request ${params.paymentMethod} details" or message in chat to receive payment details.`,
+        text: `Escrow order #${orderNumber} opened for ₹${amount.toLocaleString('en-IN')} INR (${quantityUnits} ${offer.unitLabel}) via ${params.paymentMethod} with ${offer.merchantName}. Tap "Request ${params.paymentMethod} details" or message in chat to receive payment details.`,
         timestamp: now.toISOString(),
       },
     ],
@@ -623,7 +647,7 @@ export async function updateUserP2POrder(params: {
       order.chatMessages.push({
         id: crypto.randomUUID(),
         sender: 'system',
-        text: `Completed! Admin verified proof & credited ${order.quantityUnits} ${order.unitLabel} (${order.fiatAmountInr.toLocaleString('en-US')} USDT) to your account.`,
+        text: `Escrow order #${order.orderNumber} completed. ${order.quantityUnits} ${order.unitLabel} has been released to your account.`,
         timestamp: now,
       });
     }
