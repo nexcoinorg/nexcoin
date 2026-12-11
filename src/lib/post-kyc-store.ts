@@ -1095,8 +1095,8 @@ export async function createWithdrawalRequest(params: {
 }) {
   await assertUserActiveAndNotSuspended(params.userId);
   const amount = Math.round(Number(params.amountInr) * 100) / 100;
-  if (!Number.isFinite(amount) || amount < 10) {
-    throw new Error('Minimum withdrawal amount is 10.00 USDT.');
+  if (!Number.isFinite(amount) || amount < 200) {
+    throw new Error('Minimum withdrawal amount is 200.00 USDT.');
   }
   const dest = params.destination.trim();
   if (dest.length < 4) {

@@ -13,7 +13,7 @@ interface WithdrawModalProps {
 
 export function WithdrawModal({ open, onClose, onSuccess }: WithdrawModalProps) {
   const { portfolio, refreshPortfolio } = useMarket();
-  const [amountInr, setAmountInr] = useState<number>(25);
+  const [amountInr, setAmountInr] = useState<number>(200);
   const [payoutMethod, setPayoutMethod] = useState<'UPI' | 'IMPS' | 'BANK'>('UPI');
   const [destination, setDestination] = useState('');
   const [otpEmail, setOtpEmail] = useState('');
@@ -174,17 +174,22 @@ export function WithdrawModal({ open, onClose, onSuccess }: WithdrawModalProps) 
 
             <div>
               <label className="mb-1 block font-semibold text-[var(--ct-text-muted)]">
-                Amount USDT (Min 10 USDT)
+                Amount USDT (Min 200 USDT)
               </label>
               <input
                 type="number"
-                min={10}
+                min={200}
                 step="any"
-                max={Math.max(10, available)}
+                max={Math.max(200, available)}
                 value={amountInr}
                 onChange={(e) => setAmountInr(Number(e.target.value))}
                 className="w-full rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-3 py-2.5 font-mono text-sm font-bold text-[var(--ct-text)] outline-none"
               />
+              {amountInr < 200 && (
+                <p className="mt-1 text-[11px] font-semibold text-[var(--ct-bear)]">
+                  Minimum withdrawal is 200.00 USDT.
+                </p>
+              )}
             </div>
 
             <div>
@@ -261,7 +266,7 @@ export function WithdrawModal({ open, onClose, onSuccess }: WithdrawModalProps) 
 
             <button
               type="submit"
-              disabled={busy || !otpToken || amountInr > available}
+              disabled={busy || !otpToken || amountInr < 200 || amountInr > available}
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#FCD535] py-3 text-xs font-extrabold text-[#181A20] hover:bg-[#F0B90B] disabled:opacity-50"
             >
               <span>{busy ? 'Processing...' : `Withdraw ${formatInr(amountInr)}`}</span>
