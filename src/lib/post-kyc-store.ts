@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { ADMIN_PAYMENT_ACCOUNT } from '@/config/admin-account';
 import {
   adjustWalletBalanceForEarn,
   assertUserActiveAndNotSuspended,
@@ -17,9 +18,68 @@ import type {
   P2POrderStatus,
   P2PPaymentMethod,
   WithdrawalRequestRecord,
+  WithdrawLimitsConfig,
 } from '@/types/trading';
 
-export const DEFAULT_P2P_OFFERS: P2POffer[] = [];
+const INDIAN_UPI_DUMMY_SEED_SPECS: Array<{
+  merchantName: string;
+  fullName: string;
+  upiId: string;
+  priceInr: number;
+  minLimitInr: number;
+  maxLimitInr: number;
+  availableUnits: number;
+  ordersCount: number;
+  completionRatePct: number;
+  paymentMethods: P2PPaymentMethod[];
+  isTopPick: boolean;
+}> = [
+  { merchantName: 'Aarav_Sharma_p2p', fullName: 'Aarav Sharma', upiId: 'aarav.sharma@okaxis', priceInr: 100.40, minLimitInr: 200, maxLimitInr: 50000, availableUnits: 14500, ordersCount: 412, completionRatePct: 99.4, paymentMethods: ['UPI', 'Google Pay', 'PhonePe', 'Paytm'], isTopPick: true },
+  { merchantName: 'Vivaan_Patel_p2p', fullName: 'Vivaan Patel', upiId: 'vivaan.patel@ybl', priceInr: 100.65, minLimitInr: 500, maxLimitInr: 45000, availableUnits: 9800, ordersCount: 328, completionRatePct: 99.1, paymentMethods: ['UPI', 'PhonePe', 'Paytm'], isTopPick: true },
+  { merchantName: 'Rohan_Verma_p2p', fullName: 'Rohan Verma', upiId: 'rohan.verma@okicici', priceInr: 100.80, minLimitInr: 200, maxLimitInr: 35000, availableUnits: 8400, ordersCount: 276, completionRatePct: 98.7, paymentMethods: ['UPI', 'Google Pay', 'Paytm'], isTopPick: false },
+  { merchantName: 'Kabir_Malhotra_p2p', fullName: 'Kabir Malhotra', upiId: 'kabir.malhotra@paytm', priceInr: 100.95, minLimitInr: 500, maxLimitInr: 60000, availableUnits: 16200, ordersCount: 519, completionRatePct: 99.6, paymentMethods: ['UPI', 'Google Pay', 'PhonePe', 'Paytm'], isTopPick: true },
+  { merchantName: 'Arjun_Desai_p2p', fullName: 'Arjun Desai', upiId: 'arjun.desai@okhdfcbank', priceInr: 101.10, minLimitInr: 200, maxLimitInr: 40000, availableUnits: 7300, ordersCount: 194, completionRatePct: 98.2, paymentMethods: ['UPI', 'Google Pay', 'PhonePe'], isTopPick: false },
+  { merchantName: 'Pranav_Kulkarni_p2p', fullName: 'Pranav Kulkarni', upiId: 'pranav.kulkarni@ybl', priceInr: 101.20, minLimitInr: 300, maxLimitInr: 50000, availableUnits: 11200, ordersCount: 365, completionRatePct: 99.0, paymentMethods: ['UPI', 'PhonePe', 'Paytm'], isTopPick: false },
+  { merchantName: 'Siddharth_Iyer_p2p', fullName: 'Siddharth Iyer', upiId: 'siddharth.iyer@oksbi', priceInr: 101.35, minLimitInr: 500, maxLimitInr: 30000, availableUnits: 6750, ordersCount: 158, completionRatePct: 97.9, paymentMethods: ['UPI', 'Google Pay'], isTopPick: false },
+  { merchantName: 'Karan_Mehta_p2p', fullName: 'Karan Mehta', upiId: 'karan.mehta@paytm', priceInr: 101.40, minLimitInr: 200, maxLimitInr: 50000, availableUnits: 12900, ordersCount: 447, completionRatePct: 99.3, paymentMethods: ['UPI', 'Google Pay', 'PhonePe', 'Paytm'], isTopPick: true },
+  { merchantName: 'Nikhil_Joshi_p2p', fullName: 'Nikhil Joshi', upiId: 'nikhil.joshi@ybl', priceInr: 101.55, minLimitInr: 400, maxLimitInr: 25000, availableUnits: 5400, ordersCount: 129, completionRatePct: 97.4, paymentMethods: ['UPI', 'PhonePe'], isTopPick: false },
+  { merchantName: 'Vikram_Nair_p2p', fullName: 'Vikram Nair', upiId: 'vikram.nair@okaxis', priceInr: 101.60, minLimitInr: 200, maxLimitInr: 55000, availableUnits: 15100, ordersCount: 389, completionRatePct: 98.9, paymentMethods: ['UPI', 'Google Pay', 'PhonePe', 'Paytm'], isTopPick: false },
+  { merchantName: 'Yash_Agarwal_p2p', fullName: 'Yash Agarwal', upiId: 'yash.agarwal@okicici', priceInr: 101.70, minLimitInr: 500, maxLimitInr: 40000, availableUnits: 8900, ordersCount: 243, completionRatePct: 98.5, paymentMethods: ['UPI', 'Google Pay', 'Paytm'], isTopPick: false },
+  { merchantName: 'Deepak_Choudhary_p2p', fullName: 'Deepak Choudhary', upiId: 'deepak.choudhary@paytm', priceInr: 101.85, minLimitInr: 200, maxLimitInr: 35000, availableUnits: 7100, ordersCount: 176, completionRatePct: 97.8, paymentMethods: ['UPI', 'PhonePe', 'Paytm'], isTopPick: false },
+  { merchantName: 'Manish_Rathore_p2p', fullName: 'Manish Rathore', upiId: 'manish.rathore@ybl', priceInr: 101.90, minLimitInr: 500, maxLimitInr: 50000, availableUnits: 10400, ordersCount: 301, completionRatePct: 99.1, paymentMethods: ['UPI', 'Google Pay', 'PhonePe'], isTopPick: false },
+  { merchantName: 'Suresh_Yadav_p2p', fullName: 'Suresh Yadav', upiId: 'suresh.yadav@oksbi', priceInr: 102.00, minLimitInr: 200, maxLimitInr: 30000, availableUnits: 6200, ordersCount: 142, completionRatePct: 97.2, paymentMethods: ['UPI', 'PhonePe', 'Paytm'], isTopPick: false },
+  { merchantName: 'Ananya_Kapoor_p2p', fullName: 'Ananya Kapoor', upiId: 'ananya.kapoor@okhdfcbank', priceInr: 101.15, minLimitInr: 200, maxLimitInr: 50000, availableUnits: 13800, ordersCount: 478, completionRatePct: 99.5, paymentMethods: ['UPI', 'Google Pay', 'PhonePe', 'Paytm'], isTopPick: true },
+  { merchantName: 'Priya_Bansal_p2p', fullName: 'Priya Bansal', upiId: 'priya.bansal@okaxis', priceInr: 101.25, minLimitInr: 300, maxLimitInr: 40000, availableUnits: 9200, ordersCount: 284, completionRatePct: 98.8, paymentMethods: ['UPI', 'Google Pay', 'Paytm'], isTopPick: false },
+  { merchantName: 'Tushar_Goyal_p2p', fullName: 'Tushar Goyal', upiId: 'tushar.goyal@paytm', priceInr: 101.50, minLimitInr: 500, maxLimitInr: 45000, availableUnits: 8100, ordersCount: 215, completionRatePct: 98.4, paymentMethods: ['UPI', 'PhonePe', 'Paytm'], isTopPick: false },
+  { merchantName: 'Harshit_Pandey_p2p', fullName: 'Harshit Pandey', upiId: 'harshit.pandey@ybl', priceInr: 101.75, minLimitInr: 200, maxLimitInr: 35000, availableUnits: 7400, ordersCount: 169, completionRatePct: 98.0, paymentMethods: ['UPI', 'Google Pay', 'PhonePe'], isTopPick: false },
+  { merchantName: 'Abhishek_Mishra_p2p', fullName: 'Abhishek Mishra', upiId: 'abhishek.mishra@okicici', priceInr: 101.95, minLimitInr: 500, maxLimitInr: 50000, availableUnits: 11800, ordersCount: 354, completionRatePct: 99.2, paymentMethods: ['UPI', 'Google Pay', 'PhonePe', 'Paytm'], isTopPick: false },
+  { merchantName: 'Nitin_Srivastava_p2p', fullName: 'Nitin Srivastava', upiId: 'nitin.srivastava@oksbi', priceInr: 102.10, minLimitInr: 200, maxLimitInr: 30000, availableUnits: 5900, ordersCount: 118, completionRatePct: 97.5, paymentMethods: ['UPI', 'Paytm'], isTopPick: false },
+];
+
+export const DEFAULT_P2P_OFFERS: P2POffer[] = INDIAN_UPI_DUMMY_SEED_SPECS.map((s, idx) => ({
+  id: `00000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+  merchantName: s.merchantName,
+  fullName: s.fullName,
+  upiId: s.upiId,
+  phone: '',
+  bankName: '',
+  accountNumber: '',
+  ifscCode: '',
+  side: 'BUY',
+  assetSymbol: 'USDT',
+  unitLabel: 'USDT',
+  priceInr: s.priceInr,
+  minLimitInr: s.minLimitInr,
+  maxLimitInr: s.maxLimitInr,
+  availableUnits: s.availableUnits,
+  paymentMethods: s.paymentMethods,
+  releaseMinutes: 15,
+  ordersCount: s.ordersCount,
+  completionRatePct: s.completionRatePct,
+  isTopPick: s.isTopPick,
+  isFastRelease: true,
+  isActive: true,
+}));
 
 export const EARN_POOLS: EarnPoolConfig[] = [
   {
@@ -66,6 +126,7 @@ interface PostKycState {
   earnSubs: Map<string, EarnSubscriptionRecord[]>;
   checkIns: Map<string, { streak: number; points: number; lastDate: string }>;
   withdrawals: Map<string, WithdrawalRequestRecord[]>;
+  withdrawLimits: WithdrawLimitsConfig;
 }
 
 const g = globalThis as unknown as { __nexCoinPostKyc?: PostKycState };
@@ -78,6 +139,10 @@ function getPostKycState(): PostKycState {
       earnSubs: new Map(),
       checkIns: new Map(),
       withdrawals: new Map(),
+      withdrawLimits: {
+        minWithdrawUsdt: 200,
+        maxWithdrawUsdt: 50000,
+      },
     };
   }
   return g.__nexCoinPostKyc;
@@ -141,11 +206,60 @@ export async function listP2PMerchants(includeInactive = false): Promise<P2POffe
   }
 
   if (!state.p2pMerchants) {
-    state.p2pMerchants = [];
+    state.p2pMerchants = [...DEFAULT_P2P_OFFERS];
   }
   return includeInactive
     ? state.p2pMerchants
     : state.p2pMerchants.filter((m) => m.isActive);
+}
+
+/**
+ * Seeds the 20 dummy Indian P2P sellers (UPI / GPay / PhonePe / Paytm only, no bank)
+ * cleanly without duplicating existing merchant names or UPI IDs.
+ */
+export async function seedDummyIndianP2PSellers(): Promise<{
+  inserted: number;
+  total: number;
+}> {
+  const existing = await listP2PMerchants(true);
+  const existingNames = new Set(existing.map((m) => m.merchantName.toLowerCase()));
+  const existingUpis = new Set(existing.map((m) => m.upiId.toLowerCase()));
+  let inserted = 0;
+
+  for (const seed of DEFAULT_P2P_OFFERS) {
+    if (
+      existingNames.has(seed.merchantName.toLowerCase()) ||
+      existingUpis.has(seed.upiId.toLowerCase())
+    ) {
+      continue;
+    }
+    await createAdminP2PMerchant({
+      merchantName: seed.merchantName,
+      fullName: seed.fullName,
+      upiId: seed.upiId,
+      phone: '',
+      bankName: '',
+      accountNumber: '',
+      ifscCode: '',
+      side: seed.side,
+      assetSymbol: seed.assetSymbol,
+      unitLabel: seed.unitLabel,
+      priceInr: seed.priceInr,
+      minLimitInr: seed.minLimitInr,
+      maxLimitInr: seed.maxLimitInr,
+      availableUnits: seed.availableUnits,
+      paymentMethods: seed.paymentMethods,
+      releaseMinutes: seed.releaseMinutes,
+      ordersCount: seed.ordersCount,
+      completionRatePct: seed.completionRatePct,
+      isTopPick: seed.isTopPick,
+      isFastRelease: seed.isFastRelease,
+    });
+    inserted += 1;
+  }
+
+  const next = await listP2PMerchants(true);
+  return { inserted, total: next.length };
 }
 
 export async function createAdminP2PMerchant(input: {
@@ -1024,6 +1138,101 @@ export async function getOrClaimDailyCheckIn(userId: string, claim: boolean) {
   return { ...current, claimedToday: current.lastDate === today };
 }
 
+function mapDbWithdrawalRow(r: Record<string, unknown>): WithdrawalRequestRecord {
+  const rawMethod = String(r.payout_method || 'USDT • TRC20');
+  const rawDest = String(r.destination || '');
+  const cryptoMatch = rawDest.match(/^\[CRYPTO:([^\]]+)\]\s*(.+)$/);
+  const payoutMethod = cryptoMatch ? cryptoMatch[1].trim() : rawMethod;
+  const destination = cryptoMatch ? cryptoMatch[2].trim() : rawDest;
+  const [assetPart, netPart] = payoutMethod.split('•').map((s) => s.trim());
+
+  return {
+    id: String(r.id),
+    userId: String(r.user_id),
+    amountInr: Number(r.amount_inr),
+    assetSymbol: assetPart || 'USDT',
+    network: netPart || undefined,
+    withdrawType: payoutMethod.toLowerCase().includes('nexcoin user')
+      ? 'NEXCOIN_USER'
+      : 'ADDRESS',
+    payoutMethod,
+    destination,
+    status:
+      (String(r.status) as 'PROCESSING' | 'SETTLED' | 'FAILED') || 'PROCESSING',
+    referenceId: String(r.reference_id),
+    createdAt: String(r.created_at),
+  };
+}
+
+export async function getWithdrawLimits(): Promise<WithdrawLimitsConfig> {
+  const state = getPostKycState();
+  if (isSupabaseServerConfigured()) {
+    const supabase = createServerSupabaseAdminClient();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('admin_accounts')
+        .select('min_withdraw_usdt, max_withdraw_usdt')
+        .eq('id', ADMIN_PAYMENT_ACCOUNT.supabaseAdminUserId)
+        .maybeSingle();
+      if (!error && data) {
+        const minW = Number(data.min_withdraw_usdt);
+        const maxW = Number(data.max_withdraw_usdt);
+        if (Number.isFinite(minW) && minW >= 1) {
+          state.withdrawLimits.minWithdrawUsdt = Math.round(minW * 100) / 100;
+        }
+        if (
+          Number.isFinite(maxW) &&
+          maxW >= state.withdrawLimits.minWithdrawUsdt
+        ) {
+          state.withdrawLimits.maxWithdrawUsdt = Math.round(maxW * 100) / 100;
+        }
+      }
+    }
+  }
+  return { ...state.withdrawLimits };
+}
+
+export async function updateWithdrawLimits(params: {
+  minWithdrawUsdt: number;
+  maxWithdrawUsdt?: number;
+}): Promise<WithdrawLimitsConfig> {
+  const minW = Math.round(Number(params.minWithdrawUsdt) * 100) / 100;
+  if (!Number.isFinite(minW) || minW < 1) {
+    throw new Error('Minimum withdrawal limit must be at least 1.00 USDT.');
+  }
+  const current = await getWithdrawLimits();
+  const maxRaw =
+    params.maxWithdrawUsdt != null
+      ? Number(params.maxWithdrawUsdt)
+      : Math.max(current.maxWithdrawUsdt, minW);
+  const maxW = Math.round(maxRaw * 100) / 100;
+  if (!Number.isFinite(maxW) || maxW < minW) {
+    throw new Error(
+      'Maximum withdrawal limit must be greater than or equal to the minimum limit.'
+    );
+  }
+
+  const next: WithdrawLimitsConfig = {
+    minWithdrawUsdt: minW,
+    maxWithdrawUsdt: maxW,
+  };
+  getPostKycState().withdrawLimits = next;
+
+  if (isSupabaseServerConfigured()) {
+    const supabase = createServerSupabaseAdminClient();
+    await supabase
+      ?.from('admin_accounts')
+      .update({
+        min_withdraw_usdt: next.minWithdrawUsdt,
+        max_withdraw_usdt: next.maxWithdrawUsdt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', ADMIN_PAYMENT_ACCOUNT.supabaseAdminUserId);
+  }
+
+  return { ...next };
+}
+
 export async function listUserWithdrawals(
   userId: string
 ): Promise<WithdrawalRequestRecord[]> {
@@ -1037,17 +1246,9 @@ export async function listUserWithdrawals(
         .order('created_at', { ascending: false })
         .limit(30);
       if (!error && data) {
-        const mapped: WithdrawalRequestRecord[] = data.map((r) => ({
-          id: String(r.id),
-          userId: String(r.user_id),
-          amountInr: Number(r.amount_inr),
-          payoutMethod: (String(r.payout_method) as 'UPI' | 'IMPS' | 'BANK') || 'UPI',
-          destination: String(r.destination),
-          status:
-            (String(r.status) as 'PROCESSING' | 'SETTLED' | 'FAILED') || 'PROCESSING',
-          referenceId: String(r.reference_id),
-          createdAt: String(r.created_at),
-        }));
+        const mapped: WithdrawalRequestRecord[] = data.map((r) =>
+          mapDbWithdrawalRow(r as Record<string, unknown>)
+        );
         getPostKycState().withdrawals.set(userId, mapped);
         return mapped;
       }
@@ -1066,17 +1267,7 @@ export async function listAllWithdrawalsForAdmin(): Promise<WithdrawalRequestRec
         .order('created_at', { ascending: false })
         .limit(100);
       if (!error && data) {
-        return data.map((r) => ({
-          id: String(r.id),
-          userId: String(r.user_id),
-          amountInr: Number(r.amount_inr),
-          payoutMethod: (String(r.payout_method) as 'UPI' | 'IMPS' | 'BANK') || 'UPI',
-          destination: String(r.destination),
-          status:
-            (String(r.status) as 'PROCESSING' | 'SETTLED' | 'FAILED') || 'PROCESSING',
-          referenceId: String(r.reference_id),
-          createdAt: String(r.created_at),
-        }));
+        return data.map((r) => mapDbWithdrawalRow(r as Record<string, unknown>));
       }
     }
   }
@@ -1090,18 +1281,65 @@ export async function listAllWithdrawalsForAdmin(): Promise<WithdrawalRequestRec
 export async function createWithdrawalRequest(params: {
   userId: string;
   amountInr: number;
-  payoutMethod: 'UPI' | 'IMPS' | 'BANK';
+  assetSymbol?: string;
+  network?: string;
+  withdrawType?: 'ADDRESS' | 'NEXCOIN_USER';
+  payoutMethod?: string;
   destination: string;
 }) {
   await assertUserActiveAndNotSuspended(params.userId);
+  const limits = await getWithdrawLimits();
   const amount = Math.round(Number(params.amountInr) * 100) / 100;
-  if (!Number.isFinite(amount) || amount < 200) {
-    throw new Error('Minimum withdrawal amount is 200.00 USDT.');
+  if (!Number.isFinite(amount) || amount < limits.minWithdrawUsdt) {
+    throw new Error(
+      `Minimum withdrawal amount is ${limits.minWithdrawUsdt.toFixed(2)} USDT.`
+    );
   }
+  if (amount > limits.maxWithdrawUsdt) {
+    throw new Error(
+      `Maximum withdrawal amount is ${limits.maxWithdrawUsdt.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} USDT.`
+    );
+  }
+
+  const rawLegacyMethod = String(params.payoutMethod || '').trim().toUpperCase();
+  if (
+    rawLegacyMethod === 'UPI' ||
+    rawLegacyMethod === 'IMPS' ||
+    rawLegacyMethod === 'BANK'
+  ) {
+    throw new Error(
+      'UPI and Bank withdrawals are disabled. Withdraw to a crypto wallet address or NexCoin user.'
+    );
+  }
+
+  const assetSymbol = String(params.assetSymbol || 'USDT')
+    .trim()
+    .toUpperCase() || 'USDT';
+  const withdrawType: 'ADDRESS' | 'NEXCOIN_USER' =
+    params.withdrawType === 'NEXCOIN_USER' ? 'NEXCOIN_USER' : 'ADDRESS';
+  const network = String(params.network || '').trim();
   const dest = params.destination.trim();
-  if (dest.length < 4) {
-    throw new Error('Provide a valid UPI ID or Bank Account / IFSC destination.');
+
+  if (withdrawType === 'ADDRESS') {
+    if (!network) {
+      throw new Error('Select a destination blockchain network.');
+    }
+    if (dest.includes('@') || dest.length < 16 || /\s/.test(dest)) {
+      throw new Error(
+        'Enter a valid external crypto wallet address (UPI/bank destinations are not supported).'
+      );
+    }
+  } else if (dest.length < 4) {
+    throw new Error('Enter a valid NexCoin User Email or UID.');
   }
+
+  const methodLabel =
+    withdrawType === 'NEXCOIN_USER'
+      ? `${assetSymbol} • NexCoin User`
+      : `${assetSymbol} • ${network}`;
 
   const wallet = await adjustWalletBalanceForEarn({
     userId: params.userId,
@@ -1112,7 +1350,10 @@ export async function createWithdrawalRequest(params: {
     id: crypto.randomUUID(),
     userId: params.userId,
     amountInr: amount,
-    payoutMethod: params.payoutMethod,
+    assetSymbol,
+    network: withdrawType === 'ADDRESS' ? network : undefined,
+    withdrawType,
+    payoutMethod: methodLabel,
     destination: dest,
     status: 'PROCESSING',
     referenceId: `WDR-${Date.now().toString(36).toUpperCase()}`,
@@ -1122,7 +1363,7 @@ export async function createWithdrawalRequest(params: {
   if (isSupabaseServerConfigured()) {
     const supabase = createServerSupabaseAdminClient();
     if (supabase) {
-      await supabase.from('withdrawal_requests').insert({
+      const ins = await supabase.from('withdrawal_requests').insert({
         id: record.id,
         user_id: record.userId,
         amount_inr: record.amountInr,
@@ -1132,6 +1373,18 @@ export async function createWithdrawalRequest(params: {
         reference_id: record.referenceId,
         created_at: record.createdAt,
       });
+      if (ins.error) {
+        await supabase.from('withdrawal_requests').insert({
+          id: record.id,
+          user_id: record.userId,
+          amount_inr: record.amountInr,
+          payout_method: 'BANK',
+          destination: `[CRYPTO:${record.payoutMethod}] ${record.destination}`,
+          status: record.status,
+          reference_id: record.referenceId,
+          created_at: record.createdAt,
+        });
+      }
     }
   }
 

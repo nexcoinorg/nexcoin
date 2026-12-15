@@ -7,10 +7,13 @@ import {
   adminSendP2PChatMessage,
   adminUpdateWithdrawalStatus,
   deleteAdminP2POrder,
+  getWithdrawLimits,
   listAllP2POrdersForAdmin,
   listAllWithdrawalsForAdmin,
   listP2PMerchants,
+  seedDummyIndianP2PSellers,
   updateUserP2POrder,
+  updateWithdrawLimits,
 } from '@/lib/post-kyc-store';
 import {
   adminReplySupportTicket,
@@ -58,12 +61,14 @@ function parseChannel(meta: Record<string, unknown> | null | undefined): DirectP
 
 export async function adminGetFullPlatformData() {
   const store = getRuntimeStore();
-  const [merchants, p2pOrders, withdrawals, supportTickets] = await Promise.all([
-    listP2PMerchants(true),
-    listAllP2POrdersForAdmin(),
-    listAllWithdrawalsForAdmin(),
-    listAllSupportTicketsForAdmin(),
-  ]);
+  const [merchants, p2pOrders, withdrawals, supportTickets, withdrawLimits] =
+    await Promise.all([
+      listP2PMerchants(true),
+      listAllP2POrdersForAdmin(),
+      listAllWithdrawalsForAdmin(),
+      listAllSupportTicketsForAdmin(),
+      getWithdrawLimits(),
+    ]);
 
   if (isSupabaseServerConfigured()) {
     const supabase = createServerSupabaseAdminClient();
@@ -239,6 +244,7 @@ export async function adminGetFullPlatformData() {
           transactions,
           orders: mappedOrders,
           withdrawals,
+          withdrawLimits,
           supportTickets,
           adminLedger,
           adminAccount: getPublicAdminAccountSummary(totalCredited),
@@ -284,6 +290,7 @@ export async function adminGetFullPlatformData() {
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     ),
     withdrawals,
+    withdrawLimits,
     supportTickets,
     adminLedger: store.adminLedger,
     adminAccount: getPublicAdminAccountSummary(store.adminTotalCreditedInr),
@@ -396,5 +403,7 @@ export {
   adminUpdateSupportStatus,
   adminUpdateWithdrawalStatus,
   deleteAdminP2POrder,
+  seedDummyIndianP2PSellers,
   updateUserP2POrder,
+  updateWithdrawLimits,
 };

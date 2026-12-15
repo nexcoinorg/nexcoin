@@ -310,11 +310,19 @@ export interface EarnSubscriptionRecord {
   redeemedAt: string | null;
 }
 
+export interface WithdrawLimitsConfig {
+  minWithdrawUsdt: number;
+  maxWithdrawUsdt: number;
+}
+
 export interface WithdrawalRequestRecord {
   id: string;
   userId: string;
   amountInr: number;
-  payoutMethod: 'UPI' | 'IMPS' | 'BANK';
+  assetSymbol?: string;
+  network?: string;
+  withdrawType?: 'ADDRESS' | 'NEXCOIN_USER';
+  payoutMethod: string;
   destination: string;
   status: 'PROCESSING' | 'SETTLED' | 'FAILED';
   referenceId: string;

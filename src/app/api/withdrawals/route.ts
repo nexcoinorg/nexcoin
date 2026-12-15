@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   createWithdrawalRequest,
+  getWithdrawLimits,
   listUserWithdrawals,
 } from '@/lib/post-kyc-store';
 import {
@@ -17,9 +18,12 @@ export async function GET() {
       { status: 401 }
     );
   }
-  const withdrawals = await listUserWithdrawals(userId);
+  const [withdrawals, limits] = await Promise.all([
+    listUserWithdrawals(userId),
+    getWithdrawLimits(),
+  ]);
   return NextResponse.json(
-    { withdrawals },
+    { withdrawals, limits },
     { headers: { 'Cache-Control': 'no-store' } }
   );
 }
@@ -47,7 +51,10 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as {
       amountInr?: number;
-      payoutMethod?: 'UPI' | 'IMPS' | 'BANK';
+      assetSymbol?: string;
+      network?: string;
+      withdrawType?: 'ADDRESS' | 'NEXCOIN_USER';
+      payoutMethod?: string;
       destination?: string;
       paymentOtpToken?: string;
     };
@@ -56,7 +63,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            'Confirm your real-time Email OTP before authorizing a USDT withdrawal.',
+            'Confirm your real-time Email OTP before authorizing a crypto withdrawal.',
         },
         { status: 403 }
       );
@@ -65,7 +72,10 @@ export async function POST(request: Request) {
     const result = await createWithdrawalRequest({
       userId,
       amountInr: Number(body.amountInr || 0),
-      payoutMethod: body.payoutMethod || 'UPI',
+      assetSymbol: body.assetSymbol,
+      network: body.network,
+      withdrawType: body.withdrawType,
+      payoutMethod: body.payoutMethod,
       destination: body.destination || '',
     });
 
@@ -74,6 +84,7 @@ export async function POST(request: Request) {
       withdrawal: result.withdrawal,
       wallet: result.wallet,
       withdrawals: result.withdrawals,
+      limits: await getWithdrawLimits(),
     });
   } catch (err) {
     return NextResponse.json(

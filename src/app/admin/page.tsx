@@ -35,6 +35,7 @@ import type {
   SupportTicketRecord,
   TransactionRecord,
   WithdrawalRequestRecord,
+  WithdrawLimitsConfig,
 } from '@/types/trading';
 
 const ALL_METHODS: P2PPaymentMethod[] = [
@@ -55,6 +56,7 @@ interface AdminOverviewResponse {
   transactions: TransactionRecord[];
   orders: OrderRecord[];
   withdrawals: WithdrawalRequestRecord[];
+  withdrawLimits?: WithdrawLimitsConfig;
   supportTickets?: SupportTicketRecord[];
   adminLedger: AdminLedgerEntry[];
   adminAccount: AdminAccountSummary;
@@ -114,12 +116,20 @@ export default function AdminPanelPage() {
     'Paytm',
   ]);
   const [mTopPick, setMTopPick] = useState(true);
+  const [minWithdrawInput, setMinWithdrawInput] = useState('200');
+  const [maxWithdrawInput, setMaxWithdrawInput] = useState('50000');
+  const limitsLoadedRef = React.useRef(false);
 
   const loadOverview = async () => {
     const res = await fetch('/api/admin/overview', { cache: 'no-store' });
     if (res.ok) {
       const json = (await res.json()) as AdminOverviewResponse;
       setData(json);
+      if (json.withdrawLimits && !limitsLoadedRef.current) {
+        limitsLoadedRef.current = true;
+        setMinWithdrawInput(String(json.withdrawLimits.minWithdrawUsdt));
+        setMaxWithdrawInput(String(json.withdrawLimits.maxWithdrawUsdt));
+      }
     }
   };
 
@@ -848,9 +858,25 @@ export default function AdminPanelPage() {
 
           {/* Registered Merchants List */}
           <div className="space-y-3 rounded-3xl border border-[var(--ct-border)] bg-[var(--ct-surface)] p-5 lg:col-span-7">
-            <h2 className="text-base font-extrabold text-[var(--ct-text)]">
-              Registered P2P Persons ({data?.merchants.length || 0})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-[var(--ct-text)]">
+                Registered P2P Persons ({data?.merchants.length || 0})
+              </h2>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  runAdminAction(
+                    { action: 'seed_indian_p2p_sellers' },
+                    'Verified 20 Indian UPI P2P sellers (without bank) are registered!'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#FCD535]/50 bg-[#FCD535]/15 px-3 py-1.5 text-[11px] font-extrabold text-[#B45309] hover:bg-[#FCD535]/25 disabled:opacity-50 dark:text-[#FCD535]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Seed 20 Indian UPI Sellers
+              </button>
+            </div>
             <div className="space-y-2.5">
               {(data?.merchants || []).map((m) => (
                 <div
@@ -1398,76 +1424,159 @@ export default function AdminPanelPage() {
       {/* TAB 5: WITHDRAWALS DESK                                           */}
       {/* ================================================================= */}
       {activeTab === 'withdrawals' && (
-        <div className="space-y-3 rounded-3xl border border-[var(--ct-border)] bg-[var(--ct-surface)] p-5">
-          <h2 className="text-base font-extrabold text-[var(--ct-text)]">
-            User Payouts / Withdrawal Queue
-          </h2>
-          {(data?.withdrawals || []).length === 0 ? (
-            <div className="py-10 text-center text-xs text-[var(--ct-text-muted)]">
-              No withdrawal requests yet.
+        <div className="space-y-4">
+          {/* Admin Withdraw Limit Configuration */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await runAdminAction(
+                {
+                  action: 'update_withdraw_limit',
+                  minWithdrawUsdt: Number(minWithdrawInput || 200),
+                  maxWithdrawUsdt: Number(maxWithdrawInput || 50000),
+                },
+                `Updated crypto withdrawal limits: Min ${Number(minWithdrawInput || 200).toFixed(2)} USDT • Max ${Number(maxWithdrawInput || 50000).toLocaleString()} USDT`
+              );
+              if (ok) {
+                limitsLoadedRef.current = false;
+              }
+            }}
+            className="rounded-3xl border border-[var(--ct-border)] bg-[var(--ct-surface)] p-5 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-[var(--ct-text)]">
+                  Crypto Withdrawal Limit Settings (USDT)
+                </h2>
+                <p className="text-[11px] text-[var(--ct-text-muted)]">
+                  Current active range:{' '}
+                  <strong className="font-mono text-[var(--ct-text)]">
+                    {(data?.withdrawLimits?.minWithdrawUsdt ?? 200).toFixed(2)} USDT
+                  </strong>{' '}
+                  –{' '}
+                  <strong className="font-mono text-[var(--ct-text)]">
+                    {(data?.withdrawLimits?.maxWithdrawUsdt ?? 50000).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}{' '}
+                    USDT
+                  </strong>
+                </p>
+              </div>
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {data!.withdrawals.map((w) => (
-                <div
-                  key={w.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--ct-border)] bg-[var(--ct-card)] p-4 text-xs"
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block font-bold text-[var(--ct-text-muted)]">
+                  Minimum Withdraw (USDT)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step="any"
+                  required
+                  value={minWithdrawInput}
+                  onChange={(e) => setMinWithdrawInput(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-3 py-2 font-mono font-bold text-[var(--ct-text)] outline-none focus:border-[#FCD535]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-bold text-[var(--ct-text-muted)]">
+                  Maximum Withdraw (USDT)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step="any"
+                  required
+                  value={maxWithdrawInput}
+                  onChange={(e) => setMaxWithdrawInput(e.target.value)}
+                  className="w-full rounded-xl border border-[var(--ct-border)] bg-[var(--ct-card)] px-3 py-2 font-mono font-bold text-[var(--ct-text)] outline-none focus:border-[#FCD535]"
+                />
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full rounded-xl bg-[#FCD535] px-4 py-2.5 font-extrabold text-[#181A20] hover:bg-[#F0B90B] disabled:opacity-50"
                 >
-                  <div>
-                    <div className="font-mono font-extrabold text-[var(--ct-text)]">
-                      {w.referenceId} • {formatInr(w.amountInr)}
-                    </div>
-                    <div className="font-mono text-[11px] text-[var(--ct-text-muted)]">
-                      {w.payoutMethod}: {w.destination} • User: {w.userId}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold uppercase text-[var(--ct-amber)]">
-                      {w.status}
-                    </span>
-                    {w.status === 'PROCESSING' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runAdminAction(
-                              {
-                                action: 'manage_withdrawal',
-                                withdrawalId: w.id,
-                                userId: w.userId,
-                                status: 'SETTLED',
-                              },
-                              `Marked withdrawal ${w.referenceId} SETTLED`
-                            )
-                          }
-                          className="rounded-lg bg-[#0ECB81] px-3 py-1.5 font-bold text-white"
-                        >
-                          Mark Settled
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runAdminAction(
-                              {
-                                action: 'manage_withdrawal',
-                                withdrawalId: w.id,
-                                userId: w.userId,
-                                status: 'FAILED',
-                              },
-                              `Refunded ${formatInr(w.amountInr)} to user wallet`
-                            )
-                          }
-                          className="rounded-lg border border-rose-500/40 px-3 py-1.5 font-bold text-[var(--ct-bear)]"
-                        >
-                          Reject &amp; Refund
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
+                  Save Withdraw Limits
+                </button>
+              </div>
             </div>
-          )}
+          </form>
+
+          {/* Crypto Withdrawals Queue */}
+          <div className="space-y-3 rounded-3xl border border-[var(--ct-border)] bg-[var(--ct-surface)] p-5">
+            <h2 className="text-base font-extrabold text-[var(--ct-text)]">
+              User Crypto Withdrawals Queue
+            </h2>
+            {(data?.withdrawals || []).length === 0 ? (
+              <div className="py-10 text-center text-xs text-[var(--ct-text-muted)]">
+                No withdrawal requests yet.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {data!.withdrawals.map((w) => (
+                  <div
+                    key={w.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--ct-border)] bg-[var(--ct-card)] p-4 text-xs"
+                  >
+                    <div>
+                      <div className="font-mono font-extrabold text-[var(--ct-text)]">
+                        {w.referenceId} • {formatInr(w.amountInr)}
+                      </div>
+                      <div className="font-mono text-[11px] text-[var(--ct-text-muted)]">
+                        {w.payoutMethod}: {w.destination} • User: {w.userId}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold uppercase text-[var(--ct-amber)]">
+                        {w.status}
+                      </span>
+                      {w.status === 'PROCESSING' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runAdminAction(
+                                {
+                                  action: 'manage_withdrawal',
+                                  withdrawalId: w.id,
+                                  userId: w.userId,
+                                  status: 'SETTLED',
+                                },
+                                `Marked withdrawal ${w.referenceId} SETTLED`
+                              )
+                            }
+                            className="rounded-lg bg-[#0ECB81] px-3 py-1.5 font-bold text-white"
+                          >
+                            Mark Settled
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runAdminAction(
+                                {
+                                  action: 'manage_withdrawal',
+                                  withdrawalId: w.id,
+                                  userId: w.userId,
+                                  status: 'FAILED',
+                                },
+                                `Refunded ${formatInr(w.amountInr)} to user wallet`
+                              )
+                            }
+                            className="rounded-lg border border-rose-500/40 px-3 py-1.5 font-bold text-[var(--ct-bear)]"
+                          >
+                            Reject &amp; Refund
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

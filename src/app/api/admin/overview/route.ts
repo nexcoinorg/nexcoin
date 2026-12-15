@@ -10,7 +10,9 @@ import {
   adminUpdateUserControl,
   adminUpdateWithdrawalStatus,
   deleteAdminP2POrder,
+  seedDummyIndianP2PSellers,
   updateUserP2POrder,
+  updateWithdrawLimits,
 } from '@/lib/admin-store';
 import {
   createAdminP2PMerchant,
@@ -167,6 +169,14 @@ export async function POST(request: Request) {
         userId: String(body.userId || ''),
         status: body.status === 'FAILED' ? 'FAILED' : 'SETTLED',
       });
+    } else if (action === 'update_withdraw_limit') {
+      await updateWithdrawLimits({
+        minWithdrawUsdt: Number(body.minWithdrawUsdt || 0),
+        maxWithdrawUsdt:
+          body.maxWithdrawUsdt != null ? Number(body.maxWithdrawUsdt) : undefined,
+      });
+    } else if (action === 'seed_indian_p2p_sellers') {
+      await seedDummyIndianP2PSellers();
     } else if (action === 'manage_user') {
       await adminUpdateUserControl({
         userId: String(body.userId || ''),
