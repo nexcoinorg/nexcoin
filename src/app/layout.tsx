@@ -4,6 +4,7 @@ import { Footer } from '@/components/Footer';
 import { MarketProvider } from '@/components/MarketProvider';
 import { Navbar } from '@/components/Navbar';
 import { PaymentCheckoutModal } from '@/components/PaymentCheckoutModal';
+import { ScreenCaptureGuard } from '@/components/ScreenCaptureGuard';
 import { BRAND_CONFIG } from '@/config/brand';
 import './globals.css';
 
@@ -45,12 +46,15 @@ export default function RootLayout({
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <MarketProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <PaymentCheckoutModal />
-        </MarketProvider>
+        <ScreenCaptureGuard />
+        <div id="nexcoin-app-root" className="flex min-h-full flex-1 flex-col">
+          <MarketProvider>
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <PaymentCheckoutModal />
+          </MarketProvider>
+        </div>
       </body>
     </html>
   );

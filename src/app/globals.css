@@ -55,6 +55,40 @@ body {
   color: var(--ct-text);
   font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+img,
+svg,
+canvas {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+@media print {
+  html,
+  body {
+    background: #0b0e11 !important;
+  }
+  body > *:not([data-print-shield="true"]) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  [data-print-shield="true"] {
+    display: flex !important;
+    visibility: visible !important;
+  }
 }
 
 .tabular-nums {
